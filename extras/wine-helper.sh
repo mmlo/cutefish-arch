@@ -188,6 +188,17 @@ case "$ACTION" in
         fi
 
         ICON_PATH="$(resolve_icon_path "$ICON")"
+        # Reuse Wine's extracted real app icon if available (e.g. WinDirStat), and remove
+        # duplicate winemenubuilder .desktop entries so each Windows app appears only once in the menu.
+        if [ -d "$APP_DIR/wine/Programs" ]; then
+            while IFS= read -r -d '' dup; do
+                if [ "$ICON" = "windows-11.png" ]; then
+                    WINE_ICON=$(awk -F= '/^Icon=/{print $2; exit}' "$dup" || true)
+                    [ -n "$WINE_ICON" ] && ICON_PATH="$WINE_ICON"
+                fi
+                rm -f "$dup"
+            done < <(find "$APP_DIR/wine/Programs" -iname "*${NAME}*.desktop" -print0 2>/dev/null)
+        fi
         DESKTOP="$APP_DIR/cutefish-win-${APP}.desktop"
         cat > "$DESKTOP" <<EOF
 [Desktop Entry]
@@ -216,6 +227,9 @@ EOF
         fi
         [ -n "$REL_DIR" ] && rm -rf "$WINEPREFIX/drive_c/$REL_DIR"
         rm -f "$APP_DIR/cutefish-win-${APP}.desktop"
+        if [ -d "$APP_DIR/wine/Programs" ]; then
+            find "$APP_DIR/wine/Programs" -iname "*${NAME}*.desktop" -delete 2>/dev/null || true
+        fi
         unrecord_installed "$APP"
         update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
         echo "Removed $NAME and cleaned system menu shortcut."

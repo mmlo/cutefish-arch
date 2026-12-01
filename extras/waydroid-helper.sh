@@ -95,15 +95,29 @@ sync_desktop_entry() {
     icon_path="$(resolve_icon_path "$icon_name")"
     local launcher="/usr/local/lib/cutefish-extras/waydroid-helper.sh launch ${pkg}"
 
-    # Give Waydroid a moment to export its own .desktop entry (with extracted Android icon)
-    sleep 1
+    # Wait briefly for Waydroid to finish writing both its .desktop and extracted PNG icon
+    for _ in 1 2 3 4 5; do
+        [ -f "$desktop" ] && [ -s "$HOME/.local/share/waydroid/data/icons/${pkg}.png" ] && break
+        sleep 1
+    done
+
+    # Prefer the verified high-res catalog PNG icon if available (eliminates icon race condition)
+    local final_icon="$HOME/.local/share/waydroid/data/icons/${pkg}.png"
+    if [ -f "$icon_path" ]; then
+        final_icon="$icon_path"
+    fi
+
     if [ -f "$desktop" ]; then
-        # Ensure it's visible in Cutefish Launcher and uses our self-healing launch wrapper
+        # Ensure it's visible in Cutefish Launcher, uses crisp icon, and uses our self-healing launch wrapper
         sed -i 's/^NoDisplay=true/NoDisplay=false/' "$desktop" || true
         sed -i "s|^Exec=waydroid app launch .*|Exec=${launcher}|" "$desktop" || true
+        if [ -f "$final_icon" ]; then
+            sed -i "0,/^Icon=.*/s|^Icon=.*|Icon=${final_icon}|" "$desktop" || true
+        fi
         if ! grep -q '^Categories=' "$desktop"; then
             echo "Categories=Android;Utility;" >> "$desktop"
         fi
+        touch "$desktop"
     else
         cat > "$desktop" <<EOF
 [Desktop Entry]
@@ -111,7 +125,7 @@ Type=Application
 Name=${name:-$pkg}
 Comment=Android app via Waydroid
 Exec=${launcher}
-Icon=${icon_path}
+Icon=${final_icon}
 Categories=Android;Utility;
 Terminal=false
 NoDisplay=false
