@@ -124,6 +124,48 @@ case "$ACTION" in
             /usr/bin/pacman -Rns --noconfirm waydroid
         fi
         /usr/bin/rm -rf /var/lib/waydroid /etc/waydroid-extra
+        /usr/bin/rm -f /usr/share/applications/cutefish-apk-installer.desktop
+        /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+    register-apk-mime)
+        cat > /usr/share/applications/cutefish-apk-installer.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Install Android App (Waydroid)
+Name[pt_BR]=Instalar App Android (Waydroid)
+Comment=Install .apk packages into Waydroid
+Exec=/usr/local/lib/cutefish-extras/apk-open.sh %f
+Icon=/usr/share/cutefish-settings/appcenter/icons/waydroid.png
+MimeType=application/vnd.android.package-archive;
+NoDisplay=true
+Terminal=false
+DESK
+        /usr/bin/chmod 644 /usr/share/applications/cutefish-apk-installer.desktop
+        /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+    unregister-apk-mime)
+        /usr/bin/rm -f /usr/share/applications/cutefish-apk-installer.desktop
+        /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+    register-exe-mime)
+        cat > /usr/share/applications/cutefish-exe-runner.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Run Windows Application (Wine)
+Name[pt_BR]=Executar Aplicativo Windows (Wine)
+Comment=Run or install Windows .exe and .msi files via Wine
+Exec=/usr/local/lib/cutefish-extras/exe-open.sh %f
+Icon=/usr/share/cutefish-settings/appcenter/icons/windows-11.png
+MimeType=application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;application/x-msdownload;application/x-dosexec;application/x-msi;
+NoDisplay=true
+Terminal=false
+DESK
+        /usr/bin/chmod 644 /usr/share/applications/cutefish-exe-runner.desktop
+        /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+    unregister-exe-mime)
+        /usr/bin/rm -f /usr/share/applications/cutefish-exe-runner.desktop
+        /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
         ;;
     query)
         exec /usr/bin/pacman -Q "$@"

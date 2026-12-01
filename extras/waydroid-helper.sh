@@ -268,6 +268,108 @@ case "$ACTION" in
         exit 1
         ;;
 
+    install-local)
+        APK="${1:-}"
+        [ -n "$APK" ] && [ -f "$APK" ] || { echo "ERROR: APK file not found: $APK" >&2; exit 1; }
+        ensure_session_running
+
+        BEFORE=$(waydroid app list 2>/dev/null | tr -d '\r' || true)
+        echo "Installing $(basename "$APK") into Waydroid..."
+        waydroid app install "$APK"
+
+        # Poll waydroid app list (up to 12s) until Android's PackageManager indexes the new app
+        NEW_PKG=""
+        APP_NAME=""
+        for _ in $(seq 1 12); do
+            sleep 1
+            AFTER_RAW=$(waydroid app list 2>/dev/null | tr -d '\r' || true)
+            FOUND=$(python3 - "$BEFORE" "$AFTER_RAW" <<'PY'
+import sys
+
+def parse_apps(text):
+    apps = {}
+    cur_name = ""
+    for line in text.splitlines():
+        if line.startswith("Name:"):
+            cur_name = line.split(":", 1)[1].strip()
+        elif line.startswith("packageName:"):
+            pkg = line.split(":", 1)[1].strip()
+            if pkg:
+                apps[pkg] = cur_name or pkg
+            cur_name = ""
+    return apps
+
+before = parse_apps(sys.argv[1])
+after = parse_apps(sys.argv[2])
+added = [p for p in after if p not in before]
+if added:
+    p = added[0]
+    print(f"{p}\t{after[p]}")
+PY
+            )
+            if [ -n "$FOUND" ]; then
+                IFS=$'\t' read -r NEW_PKG APP_NAME <<< "$FOUND"
+                break
+            fi
+        done
+
+        if [ -n "$NEW_PKG" ]; then
+            [ -n "$APP_NAME" ] || APP_NAME="$NEW_PKG"
+            record_installed "$NEW_PKG" "local-apk" "$APP_NAME" "" "local" "0"
+            sync_desktop_entry "$NEW_PKG" "$APP_NAME" ""
+            echo "Installed $APP_NAME ($NEW_PKG) — shortcut added to system menu."
+        else
+            # Already installed (in-place upgrade) — refresh desktop shortcuts
+            for f in "$APP_DIR"/waydroid.*.desktop; do
+                [ -f "$f" ] || continue
+                p=$(basename "$f" .desktop | sed 's/^waydroid\.//')
+                sed -i "s|^Exec=waydroid app launch .*|Exec=/usr/local/lib/cutefish-extras/waydroid-helper.sh launch ${p}|" "$f" || true
+            done
+            update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+            echo "Installed / updated $(basename "$APK") in Waydroid."
+        fi
+        ;;
+
+    list-installed)
+        command -v waydroid >/dev/null 2>&1 && [ -f /var/lib/waydroid/waydroid.cfg ] || exit 0
+        python3 - "$STATE_FILE" "$APP_DIR" <<'PY'
+import glob, json, os, sys
+
+sf, app_dir = sys.argv[1], sys.argv[2]
+apps = {}
+
+if os.path.exists(sf):
+    try:
+        for pkg, info in json.load(open(sf)).items():
+            apps[pkg] = (info.get("name") or pkg, str(info.get("versionName") or "Android"))
+    except Exception:
+        pass
+
+# Also include user-installed Android apps from Waydroid .desktop files (Aurora Store / F-Droid / manual APK)
+# while excluding LineageOS built-in system apps (com.android.*, org.lineageos.*)
+for path in sorted(glob.glob(os.path.join(app_dir, "waydroid.*.desktop"))):
+    base = os.path.basename(path)
+    pkg = base[len("waydroid."):-len(".desktop")]
+    if pkg.startswith(("com.android.", "org.lineageos.", "android")):
+        continue
+    if pkg in apps:
+        continue
+    name = pkg
+    try:
+        for line in open(path, errors="replace"):
+            if line.startswith("Name="):
+                name = line.split("=", 1)[1].strip()
+                break
+    except Exception:
+        pass
+    apps[pkg] = (name, "Android")
+
+for pkg in sorted(apps, key=lambda k: apps[k][0].lower()):
+    name, ver = apps[pkg]
+    print(f"android\t{pkg}\t{ver}\t{name}")
+PY
+        ;;
+
     install)
         PKG="${1:-}"
         SPEC="${2:-}"

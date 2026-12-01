@@ -85,6 +85,8 @@ translations = [
      "atualizações disponíveis — abra a aba Atualizações para instalar"),
     ("System Update", "Atualização do sistema"),
     ("Installed", "Instalados"),
+    ("All", "Todos"),
+    ("Packages", "Pacotes"),
     ("Pacman", "Pacman"),
     ("AUR", "AUR"),
     ("Install", "Instalar"),

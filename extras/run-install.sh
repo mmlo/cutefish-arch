@@ -264,27 +264,37 @@ EOF
     compat-waydroid)
         pacman_install waydroid python-pyclip wl-clipboard
         sudo -n "$EXTRAS/pacman-wrapper.sh" waydroid-setup
-        echo "Waydroid installed and initialized! You can now install Android apps below."
+        sudo -n "$EXTRAS/pacman-wrapper.sh" register-apk-mime
+        gio mime application/vnd.android.package-archive cutefish-apk-installer.desktop >/dev/null 2>&1 || true
+        echo "Waydroid installed and initialized! Double-click any .apk or install Android apps below."
         ;;
     compat-waydroid-remove)
         waydroid session stop 2>/dev/null || true
         sudo -n "$EXTRAS/pacman-wrapper.sh" waydroid-remove
+        sudo -n "$EXTRAS/pacman-wrapper.sh" unregister-apk-mime
+        [ -f "$HOME/.config/mimeapps.list" ] && sed -i '/cutefish-apk-installer\.desktop/d' "$HOME/.config/mimeapps.list" || true
         rm -f "$HOME/.local/share/applications"/waydroid.*.desktop 2>/dev/null || true
         rm -rf "$HOME/.local/share/cutefish-android" "$HOME/.local/share/waydroid" 2>/dev/null || true
         update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
         ;;
 
     compat-wine)
-        pacman_install wine winetricks cabextract
+        pacman_install wine winetricks cabextract unzip
         WINEPREFIX="$HOME/.local/share/cutefish-windows/prefix" WINEDEBUG=-all wineboot --init >/dev/null 2>&1 || true
         WINEPREFIX="$HOME/.local/share/cutefish-windows/prefix" wineserver -w >/dev/null 2>&1 || true
-        echo "Wine & Winetricks installed! You can now install Windows apps below."
+        sudo -n "$EXTRAS/pacman-wrapper.sh" register-exe-mime
+        for m in application/x-ms-dos-executable application/vnd.microsoft.portable-executable application/x-msdownload application/x-dosexec application/x-msi; do
+            gio mime "$m" cutefish-exe-runner.desktop >/dev/null 2>&1 || true
+        done
+        echo "Wine & Winetricks installed! Double-click any .exe/.msi or install Windows apps below."
         ;;
     compat-wine-remove)
         pacman_remove winetricks
         pacman_remove wine
+        sudo -n "$EXTRAS/pacman-wrapper.sh" unregister-exe-mime
+        [ -f "$HOME/.config/mimeapps.list" ] && sed -i '/cutefish-exe-runner\.desktop/d' "$HOME/.config/mimeapps.list" || true
         rm -f "$HOME/.local/share/applications"/cutefish-win-*.desktop 2>/dev/null || true
-        rm -rf "$HOME/.local/share/cutefish-windows" 2>/dev/null || true
+        rm -rf "$HOME/.local/share/applications/wine" "$HOME/.local/share/cutefish-windows" 2>/dev/null || true
         update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
         ;;
 
@@ -295,6 +305,19 @@ EOF
     compat-winboat-remove)    pacman_remove winboat-bin ;;
 
     # ─────────────── Declarative & Update Actions ───────────────
+
+    list-installed)
+        # Unified Installed list for App Center -> Installed tab:
+        # source\tid\tversion\tdisplay_name
+        if [ -x "$EXTRAS/waydroid-helper.sh" ]; then
+            "$EXTRAS/waydroid-helper.sh" list-installed 2>/dev/null || true
+        fi
+        if [ -x "$EXTRAS/wine-helper.sh" ]; then
+            "$EXTRAS/wine-helper.sh" list-installed 2>/dev/null || true
+        fi
+        pacman -Q 2>/dev/null | awk '{printf "pacman\t%s\t%s\t%s\n", $1, $2, $1}' || true
+        exit 0
+        ;;
 
     check-updates)
         # Prints tab-separated lines: source\tname\told_version\tnew_version
@@ -395,12 +418,23 @@ PY
         ;;
 
     remove-pkg)
-        valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
         case "$ARG2" in
-            pacman|aur) pacman_remove "$ARG3" ;;
-            npm)        npm_remove "$ARG3" ;;
-            android)    "$EXTRAS/waydroid-helper.sh" remove "$ARG3" ;;
-            windows)    "$EXTRAS/wine-helper.sh" remove "$ARG3" ;;
+            pacman|aur)
+                valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
+                pacman_remove "$ARG3"
+                ;;
+            npm)
+                valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
+                npm_remove "$ARG3"
+                ;;
+            android)
+                valid_pkg_name "$ARG3" || { echo "Invalid Android package: $ARG3" >&2; exit 1; }
+                "$EXTRAS/waydroid-helper.sh" remove "$ARG3"
+                ;;
+            windows)
+                [[ -n "$ARG3" && "$ARG3" != *..* ]] || { echo "Invalid Windows app: $ARG3" >&2; exit 1; }
+                "$EXTRAS/wine-helper.sh" remove "$ARG3"
+                ;;
             *)          echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac
         ;;
