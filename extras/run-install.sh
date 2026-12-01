@@ -19,10 +19,94 @@ valid_pkg_name() {
     [[ -n "$name" && "$name" =~ ^[a-zA-Z0-9@._/+-]+$ && "$name" != *..* && "$name" != -* ]]
 }
 
+aur_install_direct() {
+    local root_pkg="$1"
+    echo "==> AUR IPv4 rate-limited (429); switching to direct AUR RPC v5 / git clone..."
+    local order
+    order=$(python3 - "$root_pkg" <<'PY'
+import json, re, subprocess, sys, urllib.parse, urllib.request
+
+root = sys.argv[1]
+installed = set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True).stdout.split())
+repo_avail = set(subprocess.run(["pacman", "-Ssq"], capture_output=True, text=True).stdout.split())
+
+def strip_ver(dep):
+    return re.split(r"[<>=:]", dep, 1)[0].strip()
+
+def aur_info(names):
+    if not names:
+        return {}
+    qs = "&".join("arg[]=" + urllib.parse.quote(n) for n in names)
+    url = f"https://aur.archlinux.org/rpc/v5/info?{qs}"
+    p = subprocess.run(["curl", "-fsS", "--connect-timeout", "8", "--max-time", "20", url],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(f"AUR RPC info failed: {p.stderr.strip()}")
+    data = json.loads(p.stdout)
+    return {r["Name"]: r for r in data.get("results", [])}
+
+visited = set()
+visiting = set()
+build_order = []
+
+def resolve(name):
+    if name in visited or name in visiting:
+        return
+    visiting.add(name)
+    info_map = aur_info([name])
+    info = info_map.get(name)
+    if not info:
+        raise RuntimeError(f"AUR package not found: {name}")
+    deps = []
+    for k in ("Depends", "MakeDepends"):
+        for d in info.get(k) or []:
+            dn = strip_ver(d)
+            if dn and dn not in installed and dn not in repo_avail:
+                deps.append(dn)
+    if deps:
+        dep_infos = aur_info(deps)
+        for d in deps:
+            if d in dep_infos:
+                resolve(d)
+    visiting.remove(name)
+    visited.add(name)
+    base = info.get("PackageBase") or name
+    if base not in build_order:
+        build_order.append(base)
+
+resolve(root)
+for b in build_order:
+    print(b)
+PY
+    )
+    [ -n "$order" ] || { echo "ERROR: Could not resolve AUR package $root_pkg" >&2; return 1; }
+    local base build_dir
+    for base in $order; do
+        build_dir="$AUR/$base"
+        rm -rf "$build_dir"
+        echo "==> Cloning https://aur.archlinux.org/${base}.git ..."
+        git clone --depth=1 "https://aur.archlinux.org/${base}.git" "$build_dir"
+        (
+            cd "$build_dir"
+            makepkg -si --needed --noconfirm
+        )
+    done
+}
+
 aur_install() {
     local pkg="$1"
     sudo -n "$EXTRAS/pacman-wrapper.sh" sync
-    yay -S --needed --noconfirm --pgpfetch --sudoflags -n "$pkg"
+    local log
+    log=$(mktemp /tmp/cutefish-yay-XXXXXX.log)
+    trap 'rm -f "$log"' RETURN
+    if yay -S --needed --noconfirm --pgpfetch --sudoflags -n "$pkg" 2>&1 | tee "$log"; then
+        return 0
+    fi
+    if grep -qE "status 429|Rate limit reached" "$log"; then
+        aur_install_direct "$pkg"
+        return $?
+    fi
+    return 1
 }
 
 import_gpg_key() {
@@ -305,6 +389,60 @@ EOF
     compat-winboat-remove)    pacman_remove winboat-bin ;;
 
     # ─────────────── Declarative & Update Actions ───────────────
+
+    search-aur)
+        QUERY="$ARG2"
+        [ -n "$QUERY" ] || exit 0
+        python3 - "$QUERY" <<'PY'
+import json, subprocess, sys, urllib.parse
+
+q = sys.argv[1].strip()
+if len(q) < 2:
+    sys.exit(0)
+
+url = "https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(q, safe="")
+p = subprocess.run(
+    ["curl", "-sS", "--connect-timeout", "6", "--max-time", "15", "-w", "\n%{http_code}", url],
+    capture_output=True, text=True
+)
+if p.returncode != 0:
+    sys.stderr.write("Could not reach AUR (check your internet connection).\n")
+    sys.exit(1)
+
+body, _, code = p.stdout.rpartition("\n")
+code = code.strip()
+if code == "429":
+    sys.stderr.write("AUR rate limit reached (HTTP 429). Please try again shortly.\n")
+    sys.exit(1)
+if code != "200":
+    sys.stderr.write(f"AUR search failed (HTTP {code}).\n")
+    sys.exit(1)
+
+data = json.loads(body)
+results = data.get("results") or []
+installed = set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True).stdout.split())
+
+ql = q.lower()
+def sort_key(r):
+    name = (r.get("Name") or "").lower()
+    exact = 0 if name == ql else (1 if name.startswith(ql) else (2 if ql in name else 3))
+    pop = float(r.get("Popularity") or 0.0)
+    votes = int(r.get("NumVotes") or 0)
+    return (exact, -pop, -votes, name)
+
+results.sort(key=sort_key)
+for r in results[:200]:
+    name = r.get("Name") or ""
+    ver = r.get("Version") or ""
+    desc = (r.get("Description") or "").replace("\n", " ").strip()
+    if not name:
+        continue
+    tag = " [installed]" if name in installed else ""
+    print(f"aur/{name} {ver}{tag}")
+    print(f"    {desc}")
+PY
+        exit 0
+        ;;
 
     list-installed)
         # Unified Installed list for App Center -> Installed tab:
