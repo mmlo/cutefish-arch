@@ -219,7 +219,16 @@ for d in /usr/share/cutefish-*/; do
     [ -d "$d" ] && sudo cp -a "$d" "$AIROOTFS/usr/share/"
 done
 sudo install -d "$AIROOTFS/usr/share/icons"
-[ -d /usr/share/icons/cutefish ] && sudo cp -a /usr/share/icons/cutefish "$AIROOTFS/usr/share/icons/"
+for idir in /usr/share/icons/Cutefish* /usr/share/icons/cutefish* /usr/share/icons/Crule* /usr/share/icons/crule*; do
+    [ -d "$idir" ] && sudo cp -a "$idir" "$AIROOTFS/usr/share/icons/"
+done
+if [ -d /usr/share/icons/hicolor ]; then
+    while IFS= read -r -d '' hicon; do
+        tgt="$AIROOTFS$(dirname "$hicon")"
+        sudo install -d "$tgt"
+        sudo cp -a "$hicon" "$tgt/"
+    done < <(find /usr/share/icons/hicolor -iname '*cutefish*' -print0 2>/dev/null)
+fi
 if [ -d /usr/share/backgrounds/cutefishos ]; then
     sudo install -d "$AIROOTFS/usr/share/backgrounds"
     sudo cp -a /usr/share/backgrounds/cutefishos "$AIROOTFS/usr/share/backgrounds/"
@@ -323,9 +332,10 @@ done
 [ -f /etc/sudoers.d/cutefish-appcenter ] && \
     sudo install -m 440 /etc/sudoers.d/cutefish-appcenter "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
 
-# Oculta utilitários técnicos do Arch (v4l-utils) que não aparecem no Cutefish oficial
+# Oculta utilitários técnicos do Arch/releng e dependências (mpv, stoken, v4l-utils, CLI)
+# que não devem poluir o menu de aplicativos do Cutefish
 sudo install -d "$AIROOTFS/usr/local/share/applications"
-for hidden in qv4l2.desktop qvidcap.desktop; do
+for hidden in qv4l2.desktop qvidcap.desktop mpv.desktop stoken-gui.desktop stoken-gui-small.desktop lftp.desktop vim.desktop; do
     sudo tee "$AIROOTFS/usr/local/share/applications/$hidden" >/dev/null <<'HIDE'
 [Desktop Entry]
 Type=Application
