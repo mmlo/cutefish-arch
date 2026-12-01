@@ -322,15 +322,33 @@ if [ -f /etc/firefox/policies/policies.json ]; then
     sudo cp -a /etc/firefox/policies/policies.json "$AIROOTFS/etc/firefox/policies/"
 fi
 
-# App Center helpers & sudoers (%wheel, TTY-less)
-sudo install -d "$AIROOTFS/usr/local/lib/cutefish-extras" "$AIROOTFS/etc/sudoers.d"
+# App Center helpers & sudoers (%wheel, TTY-less — written directly since /etc/sudoers.d is 0750 root:root)
+sudo install -d "$AIROOTFS/usr/local/lib/cutefish-extras"
+sudo install -d -m 750 "$AIROOTFS/etc/sudoers.d"
 for helper in run-install.sh pacman-wrapper.sh waydroid-helper.sh wine-helper.sh; do
     if [ -f "/usr/local/lib/cutefish-extras/$helper" ]; then
         sudo install -m 755 "/usr/local/lib/cutefish-extras/$helper" "$AIROOTFS/usr/local/lib/cutefish-extras/"
     fi
 done
-[ -f /etc/sudoers.d/cutefish-appcenter ] && \
+if sudo test -f /etc/sudoers.d/cutefish-appcenter; then
     sudo install -m 440 /etc/sudoers.d/cutefish-appcenter "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
+else
+    sudo tee "$AIROOTFS/etc/sudoers.d/cutefish-appcenter" >/dev/null <<'SUDOERS'
+# CuteFish App Center — operações de pacote sem TTY para membros de %wheel
+%wheel ALL=(root) NOPASSWD: /usr/local/lib/cutefish-extras/pacman-wrapper.sh
+%wheel ALL=(root) NOPASSWD: /usr/bin/pacman
+%wheel ALL=(root) NOPASSWD: /usr/bin/npm
+%wheel ALL=(root) NOPASSWD: /usr/bin/bash /tmp/install-codex-arch.sh
+%wheel ALL=(root) NOPASSWD: /usr/bin/cp
+%wheel ALL=(root) NOPASSWD: /usr/bin/rm
+%wheel ALL=(root) NOPASSWD: /usr/bin/mkdir
+%wheel ALL=(root) NOPASSWD: /usr/bin/tar
+%wheel ALL=(root) NOPASSWD: /usr/bin/ln
+%wheel ALL=(root) NOPASSWD: /usr/bin/update-desktop-database
+SUDOERS
+    sudo chmod 0440 "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
+fi
+sudo visudo -c -f "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
 
 # Oculta utilitários técnicos do Arch/releng e dependências (mpv, stoken, v4l-utils, CLI)
 # que não devem poluir o menu de aplicativos do Cutefish
@@ -589,12 +607,15 @@ explicit = {
     "/etc/shadow": "0:0:0400",
     "/etc/gshadow": "0:0:0400",
     "/root": "0:0:0750",
+    "/etc/sudoers.d": "0:0:0750",
     "/etc/sudoers.d/cutefish-live": "0:0:0440",
     "/etc/sudoers.d/cutefish-appcenter": "0:0:0440",
     "/etc/sudoers.d/99-wheel": "0:0:0440",
     "/usr/local/bin/cutefish-live-setup": "0:0:0755",
     "/usr/local/lib/cutefish-extras/run-install.sh": "0:0:0755",
     "/usr/local/lib/cutefish-extras/pacman-wrapper.sh": "0:0:0755",
+    "/usr/local/lib/cutefish-extras/waydroid-helper.sh": "0:0:0755",
+    "/usr/local/lib/cutefish-extras/wine-helper.sh": "0:0:0755",
 }
 for rel, perm in explicit.items():
     if (airootfs / rel.lstrip("/")).exists():
