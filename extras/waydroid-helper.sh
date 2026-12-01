@@ -51,18 +51,22 @@ ensure_session_running() {
         exit 1
     fi
 
-    echo "Starting Waydroid session on $WAYLAND_DISPLAY..."
+    echo "Starting Waydroid session on $WAYLAND_DISPLAY (first Android boot can take 20-45s)..."
     nohup waydroid session start >/tmp/waydroid-session.log 2>&1 </dev/null &
     local waited=0
-    while [ "$waited" -lt 60 ]; do
+    while [ "$waited" -lt 75 ]; do
         if waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
             # Wait briefly for Android package manager to come online
             if waydroid shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx "1"; then
+                echo "Android system ready (${waited}s)."
                 break
             fi
         fi
-        sleep 2
-        waited=$((waited + 2))
+        sleep 3
+        waited=$((waited + 3))
+        if [ $((waited % 9)) -eq 0 ]; then
+            echo "  Still booting Android container... (${waited}s)"
+        fi
     done
 
     if ! waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
@@ -89,12 +93,14 @@ sync_desktop_entry() {
     local desktop="$APP_DIR/waydroid.${pkg}.desktop"
     local icon_path
     icon_path="$(resolve_icon_path "$icon_name")"
+    local launcher="/usr/local/lib/cutefish-extras/waydroid-helper.sh launch ${pkg}"
 
-    # Give Waydroid a moment to export its own .desktop entry
+    # Give Waydroid a moment to export its own .desktop entry (with extracted Android icon)
     sleep 1
     if [ -f "$desktop" ]; then
-        # Ensure it's visible in Cutefish Launcher and has a clean category
+        # Ensure it's visible in Cutefish Launcher and uses our self-healing launch wrapper
         sed -i 's/^NoDisplay=true/NoDisplay=false/' "$desktop" || true
+        sed -i "s|^Exec=waydroid app launch .*|Exec=${launcher}|" "$desktop" || true
         if ! grep -q '^Categories=' "$desktop"; then
             echo "Categories=Android;Utility;" >> "$desktop"
         fi
@@ -104,7 +110,7 @@ sync_desktop_entry() {
 Type=Application
 Name=${name:-$pkg}
 Comment=Android app via Waydroid
-Exec=waydroid app launch ${pkg}
+Exec=${launcher}
 Icon=${icon_path}
 Categories=Android;Utility;
 Terminal=false
@@ -209,6 +215,24 @@ PY
 }
 
 case "$ACTION" in
+    launch)
+        PKG="${1:-}"
+        [ -n "$PKG" ] || { echo "Usage: waydroid-helper.sh launch <pkgId>" >&2; exit 1; }
+        ensure_waydroid_installed
+        # If session is running but wedged/unresponsive (e.g. after resize in multi_windows),
+        # automatically reset container + session so the app always reopens cleanly.
+        if waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
+            if ! timeout 4 waydroid shell true >/dev/null 2>&1; then
+                waydroid session stop >/dev/null 2>&1 || true
+                sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh waydroid-restart >/dev/null 2>&1 || true
+            fi
+        fi
+        ensure_session_running
+        # Clear ghost Android task left behind when a multi-window surface was closed via X
+        sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh waydroid-force-stop "$PKG" >/dev/null 2>&1 || true
+        exec waydroid app launch "$PKG"
+        ;;
+
     status)
         if command -v waydroid >/dev/null 2>&1 && [ -f /var/lib/waydroid/waydroid.cfg ]; then
             echo "WAYDROID_READY"

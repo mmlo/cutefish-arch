@@ -98,6 +98,17 @@ case "$ACTION" in
     waydroid-start)
         /usr/bin/systemctl start waydroid-container.service
         ;;
+    waydroid-restart)
+        /usr/bin/systemctl restart waydroid-container.service
+        ;;
+    waydroid-force-stop)
+        pkg="${1:-}"
+        if [[ ! "$pkg" =~ ^[a-zA-Z0-9._]+$ ]]; then
+            echo "ERROR: Invalid Android package '$pkg'" >&2
+            exit 1
+        fi
+        /usr/bin/waydroid shell am force-stop "$pkg" >/dev/null 2>&1 || true
+        ;;
     waydroid-uninstall)
         pkg="${1:-}"
         if [[ ! "$pkg" =~ ^[a-zA-Z0-9._]+$ ]]; then
