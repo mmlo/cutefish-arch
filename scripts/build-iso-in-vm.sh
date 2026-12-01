@@ -413,19 +413,6 @@ print("  archiso.conf HOOKS:", [l for l in s.splitlines() if l.startswith("HOOKS
 PY
 fi
 
-# Clean default .zshrc for live user and installed users (prevents zsh-newuser-install wizard)
-sudo install -d "$AIROOTFS/etc/skel"
-sudo tee "$AIROOTFS/etc/skel/.zshrc" >/dev/null <<'ZSHRC'
-HISTFILE=~/.zsh_history
-HISTSIZE=5000
-SAVEHIST=5000
-setopt HIST_IGNORE_DUPS SHARE_HISTORY AUTO_CD
-autoload -Uz compinit && compinit
-PROMPT='%F{39}%n@%m%f %F{blue}%~%f %# '
-[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ] && source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
-[ -r /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-ZSHRC
-
 # Clear releng's Arch installation-guide MOTD
 sudo rm -f "$AIROOTFS/etc/motd"
 sudo touch "$AIROOTFS/etc/motd"
@@ -444,8 +431,14 @@ passwd -d "$LIVE_USER" 2>/dev/null || true
 usermod -U "$LIVE_USER" 2>/dev/null || true
 
 install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop"
-if [ -f /etc/skel/.zshrc ] && [ ! -f "$LIVE_HOME/.zshrc" ]; then
-    install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.zshrc "$LIVE_HOME/.zshrc"
+# Avoid zsh-newuser-install wizard on first terminal launch (grml-zsh-config provides /etc/skel/.zshrc)
+if [ ! -f "$LIVE_HOME/.zshrc" ]; then
+    if [ -f /etc/skel/.zshrc ]; then
+        install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.zshrc "$LIVE_HOME/.zshrc"
+    else
+        printf '# Cutefish OS default zshrc\nautoload -Uz compinit && compinit\n' > "$LIVE_HOME/.zshrc"
+        chown "$LIVE_USER:$LIVE_USER" "$LIVE_HOME/.zshrc"
+    fi
 fi
 install -d -o cutefish-greeter -g cutefish-greeter /var/lib/cutefish-greeter 2>/dev/null || true
 install -d -m 755 /var/lib/cutefish-dm
