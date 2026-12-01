@@ -1,0 +1,13 @@
+[Unit]
+Description=CuteFish OS Live Session Setup
+After=multi-user.target
+ConditionPathExists=!/var/lib/cutefish-live-setup-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cutefish-live-setup
+ExecStartPost=/usr/bin/touch /var/lib/cutefish-live-setup-done
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

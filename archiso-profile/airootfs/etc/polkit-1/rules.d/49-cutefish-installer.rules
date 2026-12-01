@@ -1,0 +1,7 @@
+// CuteFish OS — Allow live user to run installer without password prompt
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.cutefish.installer" &&
+        subject.user == "cutefish") {
+        return polkit.Result.YES;
+    }
+});

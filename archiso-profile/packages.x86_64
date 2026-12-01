@@ -1,0 +1,141 @@
+# ═══════════════════════════════════════════════════════════════════
+# CuteFish OS — Live ISO package list
+# ═══════════════════════════════════════════════════════════════════
+
+# ─── Base system ───
+base
+linux
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+
+# ─── Boot ───
+grub
+efibootmgr
+os-prober
+
+# ─── Filesystem tools ───
+e2fsprogs
+exfatprogs
+dosfstools
+ntfs-3g
+btrfs-progs
+xfsprogs
+parted
+gptfdisk
+
+# ─── Networking ───
+networkmanager
+iwd
+dhcpcd
+openssh
+wget
+curl
+
+# ─── Audio ───
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+
+# ─── Display / Wayland ───
+wayland
+wayland-protocols
+mesa
+libdrm
+libglvnd
+libxkbcommon
+libinput
+seatd
+xorg-xwayland
+qt6-base
+qt6-declarative
+qt6-translations
+
+# ─── Desktop integration ───
+accountsservice
+polkit
+gsettings-desktop-schemas
+xdg-user-dirs
+xdg-desktop-portal
+upower
+power-profiles-daemon
+udisks2
+fuse3
+gnome-keyring
+bluez
+
+# ─── Display Manager (login) ───
+sddm
+
+# ─── CuteFish build dependencies (kept for rebuilds / installer) ───
+base-devel
+git
+cmake
+ninja
+pkgconf
+clang
+python
+gettext
+
+# ─── CuteFish runtime libraries ───
+fontconfig
+freetype2
+harfbuzz
+icu
+expat
+libpng
+libjpeg-turbo
+zlib
+libwebp
+libtiff
+libheif
+libjxl
+openjpeg2
+highway
+abseil-cpp
+libpipewire
+ffmpeg
+libva
+libxcb
+libarchive
+libmtp
+libzip
+libxcrypt
+libxcursor
+pcre2
+librsvg
+adwaita-icon-theme
+
+# ─── Fonts ───
+gnu-free-fonts
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+ttf-liberation
+
+# ─── Terminal tools ───
+sudo
+nano
+less
+man-db
+man-pages
+bash-completion
+zsh
+
+# ─── Extra useful tools ───
+htop
+unzip
+p7zip
+rsync
+
+# ─── Plymouth boot splash ───
+plymouth
+
+# ─── npm (for AI tool installs from App Center) ───
+nodejs
+npm
+
+# ─── AUR helper ───
+# yay is built separately and included in the local repo

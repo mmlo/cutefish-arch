@@ -1,0 +1,276 @@
+#!/bin/bash
+# Instaladores chamados pelo App Center do Cutefish (executado como archuser).
+# Falhas devem propagar: o diálogo mostra o log e o status de erro real.
+set -euo pipefail
+KEY="${1:-}"
+ARG2="${2:-}"
+ARG3="${3:-}"
+AUR="$HOME/aur"
+mkdir -p "$AUR"
+
+# ─────────────── helpers ───────────────
+
+valid_pkg_name() {
+    local name="$1"
+    [[ -n "$name" && "$name" =~ ^[a-zA-Z0-9@._/+-]+$ && "$name" != *..* && "$name" != -* ]]
+}
+
+aur_install() {
+    local pkg="$1"
+    cd "$AUR"
+    [ -d "$pkg/.git" ] || git clone --quiet "https://aur.archlinux.org/$pkg.git"
+    yay -S --needed --noconfirm --sudoflags -n "$pkg"
+}
+
+pacman_install() { sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh install "$@"; }
+
+pacman_remove() {
+    local pkg="$1"
+    if pacman -Qi "$pkg" >/dev/null 2>&1; then
+        sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh remove "$pkg"
+    else
+        echo "Not installed: $pkg"
+    fi
+}
+
+# npm 12 bloqueia scripts de postinstall por padrão; alguns CLIs (Claude,
+# OpenCode) não funcionam sem eles. Reinstala para garantir o script.
+npm_install() {
+    local pkg="$1"
+    sudo -n /usr/bin/npm uninstall -g "$pkg" >/dev/null 2>&1 || true
+    sudo -n /usr/bin/npm install -g --allow-scripts="$pkg" "$pkg"
+}
+
+npm_remove() {
+    local pkg="$1"
+    if npm ls -g "$pkg" >/dev/null 2>&1; then
+        sudo -n /usr/bin/npm uninstall -g "$pkg"
+    else
+        echo "Not installed: $pkg"
+    fi
+}
+
+# Usa o ícone do catálogo quando disponível; senão baixa da fonte oficial.
+copy_icon() {
+    local catalog="$1" dest="$2" url="$3"
+    if [ -f "/usr/share/cutefish-settings/appcenter/icons/$catalog" ]; then
+        sudo -n /usr/bin/cp "/usr/share/cutefish-settings/appcenter/icons/$catalog" "$dest"
+    else
+        curl -fsSL -o "/tmp/$catalog" "$url"
+        sudo -n /usr/bin/cp "/tmp/$catalog" "$dest"
+    fi
+}
+
+# ─────────────── Browsers ───────────────
+
+case "$KEY" in
+    browser-firefox)          pacman_install firefox ;;
+    browser-firefox-remove)   pacman_remove firefox ;;
+
+    browser-chromium)         pacman_install chromium ;;
+    browser-chromium-remove)  pacman_remove chromium ;;
+
+    browser-chrome)           aur_install google-chrome ;;
+    browser-chrome-remove)    pacman_remove google-chrome ;;
+
+    browser-brave)            aur_install brave-bin ;;
+    browser-brave-remove)     pacman_remove brave-bin ;;
+
+    browser-opera)            aur_install opera ;;
+    browser-opera-remove)     pacman_remove opera ;;
+
+    browser-edge)             aur_install microsoft-edge-stable-bin ;;
+    browser-edge-remove)      pacman_remove microsoft-edge-stable-bin ;;
+
+    browser-vivaldi)          aur_install vivaldi ;;
+    browser-vivaldi-remove)   pacman_remove vivaldi ;;
+
+    # ─────────────── AI ───────────────
+
+    ai-chatgpt)               aur_install chatgpt-desktop ;;
+    ai-chatgpt-remove)        pacman_remove chatgpt-desktop ;;
+
+    ai-claude-desktop)        aur_install claude-desktop ;;
+    ai-claude-desktop-remove) pacman_remove claude-desktop ;;
+
+    ai-claude-cli)            npm_install @anthropic-ai/claude-code ;;
+    ai-claude-cli-remove)     npm_remove @anthropic-ai/claude-code ;;
+
+    ai-grok)
+        [ -x "$HOME/.grok/bin/grok" ] || curl -fsSL https://x.ai/cli/install.sh | bash
+        ;;
+    ai-grok-remove)
+        rm -f "$HOME/.grok/bin/grok" "$HOME/.grok/bin/agent" \
+              "$HOME/.local/bin/grok" 2>/dev/null || true
+        ;;
+
+    ai-opencode)              npm_install opencode-ai ;;
+    ai-opencode-remove)       npm_remove opencode-ai ;;
+
+    ai-codex-cli)             npm_install @openai/codex ;;
+    ai-codex-cli-remove)      npm_remove @openai/codex ;;
+
+    ai-codex-gui)
+        sudo -n /usr/bin/rm -f /usr/share/applications/codex.desktop /usr/share/pixmaps/codex.png
+        curl --proto '=https' --tlsv1.2 -fL -o /tmp/install-codex-arch.sh \
+            https://persistent.oaistatic.com/codex-app-prod/linux/install-arch.sh
+        for i in $(seq 1 60); do echo y; done > /tmp/codex-yes.txt
+        sudo -n /usr/bin/bash /tmp/install-codex-arch.sh < /tmp/codex-yes.txt
+        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+    ai-codex-gui-remove)
+        pacman_remove chatgpt-bin
+        sudo -n /usr/bin/rm -f /usr/share/applications/codex.desktop /usr/share/pixmaps/codex.png
+        ;;
+
+    ai-agy)
+        [ -x "$HOME/.local/bin/agy" ] || curl -fsSL https://antigravity.google/cli/install.sh | bash
+        ;;
+    ai-agy-remove)
+        rm -f "$HOME/.local/bin/agy" 2>/dev/null || true
+        ;;
+
+    ai-antigravity)
+        URL='https://storage.googleapis.com/antigravity-public/antigravity-hub/2.36.0-5596661662220288/linux-x64/Antigravity.tar.gz'
+        curl -fsSL -o /tmp/Antigravity.tar.gz "$URL"
+        sudo -n /usr/bin/rm -rf /opt/antigravity
+        sudo -n /usr/bin/mkdir -p /opt/antigravity
+        sudo -n /usr/bin/tar -xzf /tmp/Antigravity.tar.gz -C /opt/antigravity --strip-components=1
+        sudo -n /usr/bin/ln -sf /opt/antigravity/antigravity /usr/bin/antigravity
+        copy_icon google-antigravity.png /usr/share/pixmaps/antigravity-logo.png \
+            'https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png'
+        sudo -n /usr/bin/mkdir -p /usr/share/icons/hicolor/512x512/apps
+        sudo -n /usr/bin/cp /usr/share/pixmaps/antigravity-logo.png \
+            /usr/share/icons/hicolor/512x512/apps/antigravity.png
+        cat > /tmp/antigravity.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Antigravity
+Comment=Google Antigravity
+Exec=/usr/bin/antigravity --ozone-platform=wayland
+Icon=/usr/share/pixmaps/antigravity-logo.png
+Categories=Development;IDE;
+EOF
+        sudo -n /usr/bin/cp /tmp/antigravity.desktop /usr/share/applications/antigravity.desktop
+        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+    ai-antigravity-remove)
+        sudo -n /usr/bin/rm -rf /opt/antigravity /usr/bin/antigravity \
+            /usr/share/applications/antigravity.desktop /usr/share/pixmaps/antigravity.png \
+            /usr/share/pixmaps/antigravity-logo.png \
+            /usr/share/icons/hicolor/512x512/apps/antigravity.png
+        ;;
+
+    # ─────────────── Tools ───────────────
+
+    tools-1password)          aur_install 1password ;;
+    tools-1password-remove)   pacman_remove 1password ;;
+
+    tools-vscode)             aur_install visual-studio-code-bin ;;
+    tools-vscode-remove)      pacman_remove visual-studio-code-bin ;;
+
+    tools-telegram)           pacman_install telegram-desktop ;;
+    tools-telegram-remove)    pacman_remove telegram-desktop ;;
+
+    tools-discord)            pacman_install discord ;;
+    tools-discord-remove)     pacman_remove discord ;;
+
+    tools-spotify)            aur_install spotify ;;
+    tools-spotify-remove)     pacman_remove spotify ;;
+
+    tools-vlc)                pacman_install vlc ;;
+    tools-vlc-remove)         pacman_remove vlc ;;
+
+    tools-libreoffice)        pacman_install libreoffice-fresh ;;
+    tools-libreoffice-remove) pacman_remove libreoffice-fresh ;;
+
+    tools-gimp)               pacman_install gimp ;;
+    tools-gimp-remove)        pacman_remove gimp ;;
+
+    tools-obs)                pacman_install obs-studio ;;
+    tools-obs-remove)         pacman_remove obs-studio ;;
+
+    tools-steam)              pacman_install steam ;;
+    tools-steam-remove)       pacman_remove steam ;;
+
+    # ─────────────── Declarative & Update Actions ───────────────
+
+    check-updates)
+        # Prints tab-separated lines: source\tname\told_version\tnew_version
+        if command -v checkupdates >/dev/null 2>&1; then
+            checkupdates 2>/dev/null | awk '{printf "pacman\t%s\t%s\t%s\n", $1, $2, $4}' || true
+        fi
+        if command -v yay >/dev/null 2>&1; then
+            yay -Qua 2>/dev/null | awk '{printf "aur\t%s\t%s\t%s\n", $1, $2, $4}' || true
+        fi
+        if command -v npm >/dev/null 2>&1; then
+            python3 - <<'PY' 2>/dev/null || true
+import json, subprocess
+p = subprocess.run(["npm", "outdated", "-g", "--json"], capture_output=True, text=True, timeout=20)
+if p.stdout.strip():
+    data = json.loads(p.stdout)
+    for name, info in sorted(data.items()):
+        cur = info.get("current", "?")
+        lat = info.get("latest", "?")
+        if cur and lat and cur != lat:
+            print(f"npm\t{name}\t{cur}\t{lat}")
+PY
+        fi
+        exit 0
+        ;;
+
+    system-update)
+        echo "==> Updating official Arch Linux packages..."
+        sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh upgrade
+        if command -v yay >/dev/null 2>&1; then
+            echo ""
+            echo "==> Updating AUR packages..."
+            yay -Sua --noconfirm --sudoflags -n || true
+        fi
+        if command -v npm >/dev/null 2>&1; then
+            echo ""
+            echo "==> Checking global npm CLIs..."
+            for pkg in @anthropic-ai/claude-code opencode-ai @openai/codex; do
+                if npm ls -g --depth=0 "$pkg" >/dev/null 2>&1; then
+                    echo "  -> Updating $pkg..."
+                    sudo -n /usr/bin/npm install -g --allow-scripts="$pkg" "$pkg@latest"
+                fi
+            done
+        fi
+        ;;
+
+    update-aur)
+        valid_pkg_name "$ARG2" || { echo "Invalid package name: $ARG2" >&2; exit 1; }
+        yay -S --noconfirm --sudoflags -n "$ARG2"
+        ;;
+
+    update-npm)
+        valid_pkg_name "$ARG2" || { echo "Invalid package name: $ARG2" >&2; exit 1; }
+        sudo -n /usr/bin/npm install -g --allow-scripts="$ARG2" "$ARG2@latest"
+        ;;
+
+    install-pkg)
+        valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
+        case "$ARG2" in
+            pacman) pacman_install "$ARG3" ;;
+            aur)    aur_install "$ARG3" ;;
+            npm)    npm_install "$ARG3" ;;
+            *)      echo "Unsupported source: $ARG2" >&2; exit 1 ;;
+        esac
+        ;;
+
+    remove-pkg)
+        valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
+        case "$ARG2" in
+            pacman|aur) pacman_remove "$ARG3" ;;
+            npm)        npm_remove "$ARG3" ;;
+            *)          echo "Unsupported source: $ARG2" >&2; exit 1 ;;
+        esac
+        ;;
+
+    *)
+        echo "Chave desconhecida: $KEY" >&2
+        exit 1
+        ;;
+esac
+echo "OK: $KEY"

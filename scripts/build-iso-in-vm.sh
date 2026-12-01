@@ -1,0 +1,557 @@
+#!/bin/bash
+# ══════════════════════════════════════════════════════════════════════════════
+# build-iso-in-vm.sh — Build Cutefish OS (Arch Linux) ISO from INSIDE the VM
+# ══════════════════════════════════════════════════════════════════════════════
+# Segue fielmente os padrões da ISO oficial do Cutefish (cutefish-dm, Plymouth
+# cutefish-logo, GRUB tema oficial 800x600 hidden 1s, cutefish-installer
+# adaptado para Arch, fontes oficiais Inter/Noto Mono) + customizações do
+# projeto (base Arch Linux, App Center EN/PT-BR, yay, atalhos do compositor).
+# ══════════════════════════════════════════════════════════════════════════════
+
+set -euo pipefail
+PW=archuser
+echo "$PW" | sudo -S -v
+
+echo "╔══════════════════════════════════════════════════════════════╗"
+echo "║       Cutefish OS (Arch Linux) — ISO Build (inside VM)      ║"
+echo "╚══════════════════════════════════════════════════════════════╝"
+
+# ─── Step 1: Install archiso & check disk space ───
+echo ""
+echo "▶ [1/9] Installing archiso..."
+sudo pacman -S --needed --noconfirm archiso squashfs-tools
+
+AVAIL_GB=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+echo "  Espaço livre em /: ${AVAIL_GB} GB"
+if [ "$AVAIL_GB" -lt 10 ]; then
+    echo "  ⚠ Pouco espaço (<10 GB). Limpando cache antigo em ~/aur e /var/cache/pacman/pkg..."
+    sudo pacman -Sc --noconfirm || true
+fi
+
+# ─── Step 2: Create profile from releng base ───
+echo ""
+echo "▶ [2/9] Creating Cutefish archiso profile..."
+PROFILE="$HOME/cutefish-iso/profile"
+WORK="$HOME/cutefish-iso/work"
+OUT="$HOME/cutefish-iso/out"
+
+sudo rm -rf "$PROFILE" "$WORK"
+mkdir -p "$PROFILE" "$WORK" "$OUT"
+cp -a /usr/share/archiso/configs/releng/* "$PROFILE/"
+
+# ─── Step 3: Customize packages ───
+echo ""
+echo "▶ [3/9] Customizing package list..."
+cat >> "$PROFILE/packages.x86_64" <<'PACKAGES'
+
+# ═══ Cutefish OS (Arch Linux) additions ═══
+# Wayland, GPU & Hardware real
+wayland
+wayland-protocols
+mesa
+libdrm
+libglvnd
+libxkbcommon
+libinput
+libxcursor
+seatd
+xorg-xwayland
+vulkan-intel
+vulkan-radeon
+intel-media-driver
+libva-mesa-driver
+intel-ucode
+amd-ucode
+
+# Qt6 & Runtime deps for Cutefish apps
+qt6-base
+qt6-declarative
+qt6-wayland
+qt6-translations
+icu
+fontconfig
+expat
+curl
+libzip
+poppler
+qrencode
+mpv
+ffmpeg
+libva
+librsvg
+adwaita-icon-theme
+sound-theme-freedesktop
+
+# Audio (PipeWire)
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+
+# System services & desktop integration
+accountsservice
+polkit
+gsettings-desktop-schemas
+xdg-user-dirs
+xdg-utils
+xdg-desktop-portal
+upower
+power-profiles-daemon
+udisks2
+fuse3
+gnome-keyring
+bluez
+bluez-utils
+networkmanager
+openssh
+sudo
+
+# Fonts
+gnu-free-fonts
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+ttf-liberation
+
+# Filesystem & installer tools
+e2fsprogs
+exfatprogs
+dosfstools
+ntfs-3g
+btrfs-progs
+xfsprogs
+parted
+gptfdisk
+squashfs-tools
+util-linux
+
+# Boot (official Cutefish stack: GRUB + Plymouth)
+grub
+efibootmgr
+os-prober
+plymouth
+
+# Shell, Browser & App Center / AUR runtime
+zsh
+zsh-syntax-highlighting
+zsh-autosuggestions
+bash-completion
+firefox
+pacman-contrib
+nodejs
+npm
+git
+base-devel
+PACKAGES
+
+# ─── Step 4: Create the Cutefish binary & asset overlay ───
+echo ""
+echo "▶ [4/9] Collecting Cutefish binaries, libraries, themes & translations..."
+AIROOTFS="$PROFILE/airootfs"
+
+# Binaries (Cutefish + yay)
+sudo install -d "$AIROOTFS/usr/bin"
+for bin in /usr/bin/cutefish-*; do
+    [ -e "$bin" ] || continue
+    sudo cp -a "$bin" "$AIROOTFS/usr/bin/"
+done
+[ -x /usr/bin/yay ] && sudo install -Dm755 /usr/bin/yay "$AIROOTFS/usr/bin/yay"
+
+# Libexec
+sudo install -d "$AIROOTFS/usr/libexec"
+for f in /usr/libexec/cutefish-*; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/libexec/"
+done
+
+# Libraries (libcutefish*, liblzfse*, libical*.so.3*)
+sudo install -d "$AIROOTFS/usr/lib"
+for lib in /usr/lib/libcutefish*.so* /usr/lib/liblzfse.so* /usr/lib/libical*.so.3*; do
+    [ -e "$lib" ] || continue
+    sudo cp -a "$lib" "$AIROOTFS/usr/lib/"
+done
+[ -d /usr/lib/cutefish ] && sudo cp -a /usr/lib/cutefish "$AIROOTFS/usr/lib/"
+
+# Qt6 plugins
+for d in /usr/lib/qt6/plugins/*/; do
+    [ -d "$d" ] || continue
+    for f in "$d"libcutefish*; do
+        [ -e "$f" ] || continue
+        tgt="$AIROOTFS$(dirname "$f")"
+        sudo install -d "$tgt"
+        sudo cp -a "$f" "$tgt/"
+    done
+done
+
+# Share directories (cutefish, cutefish-*, wallpapers/backgrounds, icons)
+sudo install -d "$AIROOTFS/usr/share"
+[ -d /usr/share/cutefish ] && sudo cp -a /usr/share/cutefish "$AIROOTFS/usr/share/"
+for d in /usr/share/cutefish-*/; do
+    [ -d "$d" ] && sudo cp -a "$d" "$AIROOTFS/usr/share/"
+done
+sudo install -d "$AIROOTFS/usr/share/icons"
+[ -d /usr/share/icons/cutefish ] && sudo cp -a /usr/share/icons/cutefish "$AIROOTFS/usr/share/icons/"
+if [ -d /usr/share/backgrounds/cutefishos ]; then
+    sudo install -d "$AIROOTFS/usr/share/backgrounds"
+    sudo cp -a /usr/share/backgrounds/cutefishos "$AIROOTFS/usr/share/backgrounds/"
+fi
+
+# Translations (all 19 locales including pt_BR for settings/App Center/installer/dm/etc.)
+for mo in /usr/share/locale/*/LC_MESSAGES/cutefish-*.mo; do
+    [ -e "$mo" ] || continue
+    tgt="$AIROOTFS$(dirname "$mo")"
+    sudo install -d "$tgt"
+    sudo cp -a "$mo" "$tgt/"
+done
+
+# Sessions, applications & XDG autostart (incl. cutefish-installer --autostart)
+sudo install -d "$AIROOTFS/usr/share/wayland-sessions" "$AIROOTFS/usr/share/applications" "$AIROOTFS/etc/xdg/autostart"
+for f in /usr/share/wayland-sessions/cutefish*.desktop; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/wayland-sessions/"
+done
+for f in /usr/share/applications/cutefish*.desktop; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/applications/"
+done
+for f in /etc/xdg/autostart/cutefish*.desktop; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/etc/xdg/autostart/"
+done
+
+# D-Bus (system + session) & xdg-desktop-portal
+sudo install -d \
+    "$AIROOTFS/usr/share/dbus-1/system.d" \
+    "$AIROOTFS/usr/share/dbus-1/system-services" \
+    "$AIROOTFS/usr/share/dbus-1/services" \
+    "$AIROOTFS/usr/share/xdg-desktop-portal/portals"
+for f in /usr/share/dbus-1/system.d/org.cutefish.*; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/dbus-1/system.d/"
+done
+for f in /usr/share/dbus-1/system-services/org.cutefish.*; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/dbus-1/system-services/"
+done
+for f in /usr/share/dbus-1/services/org.cutefish.* /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.cutefish.service; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/dbus-1/services/"
+done
+[ -f /usr/share/xdg-desktop-portal/cutefish-portals.conf ] && \
+    sudo cp -a /usr/share/xdg-desktop-portal/cutefish-portals.conf "$AIROOTFS/usr/share/xdg-desktop-portal/"
+[ -f /usr/share/xdg-desktop-portal/portals/cutefish.portal ] && \
+    sudo cp -a /usr/share/xdg-desktop-portal/portals/cutefish.portal "$AIROOTFS/usr/share/xdg-desktop-portal/portals/"
+
+# Polkit actions & rules
+sudo install -d "$AIROOTFS/usr/share/polkit-1/actions" "$AIROOTFS/usr/share/polkit-1/rules.d"
+for f in /usr/share/polkit-1/actions/org.cutefish.*; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/polkit-1/actions/"
+done
+for f in /usr/share/polkit-1/rules.d/60-cutefish-*; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/polkit-1/rules.d/"
+done
+
+# Systemd units, sysusers.d & PAM (already Arch-adapted by 29-official-boot-and-dm.sh)
+sudo install -d "$AIROOTFS/usr/lib/systemd/system" "$AIROOTFS/usr/lib/sysusers.d" "$AIROOTFS/etc/pam.d"
+for f in /usr/lib/systemd/system/cutefish*.service; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/lib/systemd/system/"
+done
+[ -f /usr/lib/sysusers.d/cutefish-dm.conf ] && sudo cp -a /usr/lib/sysusers.d/cutefish-dm.conf "$AIROOTFS/usr/lib/sysusers.d/"
+for f in /etc/pam.d/cutefish*; do
+    [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/etc/pam.d/"
+done
+
+# Plymouth & GRUB official themes
+sudo install -d "$AIROOTFS/usr/share/plymouth/themes" "$AIROOTFS/etc/plymouth" "$AIROOTFS/usr/share/grub/themes/cutefish"
+for d in /usr/share/plymouth/themes/cutefish*; do
+    [ -d "$d" ] && sudo cp -a "$d" "$AIROOTFS/usr/share/plymouth/themes/"
+done
+sudo tee "$AIROOTFS/etc/plymouth/plymouthd.conf" >/dev/null <<'EOF'
+[Daemon]
+Theme=cutefish-logo
+ShowDelay=0
+EOF
+[ -d /usr/share/grub/themes/cutefish ] && \
+    sudo cp -a /usr/share/grub/themes/cutefish/* "$AIROOTFS/usr/share/grub/themes/cutefish/"
+
+# Official fonts (Inter OTF + Noto Mono)
+if [ -d /usr/local/share/fonts/cutefish-official ]; then
+    sudo install -d "$AIROOTFS/usr/local/share/fonts"
+    sudo cp -a /usr/local/share/fonts/cutefish-official "$AIROOTFS/usr/local/share/fonts/"
+fi
+
+# Firefox global menu policy (official cutefish-desktop)
+if [ -f /etc/firefox/policies/policies.json ]; then
+    sudo install -d "$AIROOTFS/etc/firefox/policies"
+    sudo cp -a /etc/firefox/policies/policies.json "$AIROOTFS/etc/firefox/policies/"
+fi
+
+# App Center helpers & sudoers (%wheel, TTY-less)
+sudo install -d "$AIROOTFS/usr/local/lib/cutefish-extras" "$AIROOTFS/etc/sudoers.d"
+[ -f /usr/local/lib/cutefish-extras/run-install.sh ] && \
+    sudo install -m 755 /usr/local/lib/cutefish-extras/run-install.sh "$AIROOTFS/usr/local/lib/cutefish-extras/"
+[ -f /usr/local/lib/cutefish-extras/pacman-wrapper.sh ] && \
+    sudo install -m 755 /usr/local/lib/cutefish-extras/pacman-wrapper.sh "$AIROOTFS/usr/local/lib/cutefish-extras/"
+[ -f /etc/sudoers.d/cutefish-appcenter ] && \
+    sudo install -m 440 /etc/sudoers.d/cutefish-appcenter "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
+
+# Oculta utilitários técnicos do Arch (v4l-utils) que não aparecem no Cutefish oficial
+sudo install -d "$AIROOTFS/usr/local/share/applications"
+for hidden in qv4l2.desktop qvidcap.desktop; do
+    sudo tee "$AIROOTFS/usr/local/share/applications/$hidden" >/dev/null <<'HIDE'
+[Desktop Entry]
+Type=Application
+Name=Hidden Utility
+NoDisplay=true
+HIDE
+done
+
+echo "  ✅ Binary & asset overlay created"
+
+# ─── Step 5: Configure live session (preserving releng system users!) ───
+echo ""
+echo "▶ [5/9] Configuring live session with cutefish-dm..."
+
+# os-release
+sudo tee "$AIROOTFS/etc/os-release" >/dev/null <<'EOF'
+NAME="Cutefish OS"
+PRETTY_NAME="Cutefish OS (Arch Linux)"
+ID=cutefish
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;23;147;209"
+HOME_URL="https://cutefishos.com"
+DOCUMENTATION_URL="https://github.com/cutefishos"
+SUPPORT_URL="https://github.com/cutefishos"
+LOGO=cutefish
+EOF
+
+echo "cutefish" | sudo tee "$AIROOTFS/etc/hostname" >/dev/null
+
+# IMPORTANT: Do NOT overwrite /etc/passwd or /etc/group (would delete sddm/dbus/polkitd/etc.!).
+# Instead, create live user via sysusers.d + cutefish-live-setup.service BEFORE cutefish-dm.
+sudo tee "$AIROOTFS/usr/lib/sysusers.d/cutefish-live.conf" >/dev/null <<'EOF'
+u cutefish 1000 "Cutefish Live User" /home/cutefish /bin/zsh
+m cutefish wheel
+m cutefish video
+m cutefish audio
+m cutefish input
+m cutefish storage
+m cutefish network
+EOF
+
+# Remove releng's getty@tty1 autologin so cutefish-dm owns tty1 cleanly
+sudo rm -rf "$AIROOTFS/etc/systemd/system/getty@tty1.service.d"
+
+# cutefish-dm autologin for the live session (removed automatically by cutefish-installer on target)
+sudo tee "$AIROOTFS/etc/cutefish-dm.conf" >/dev/null <<'EOF'
+[Autologin]
+User=cutefish
+Session=cutefish-wayland
+Relogin=true
+EOF
+
+# Live sudoers (removed automatically by cutefish-installer on target; 99-wheel + cutefish-appcenter stay)
+echo "cutefish ALL=(ALL) NOPASSWD: ALL" | sudo tee "$AIROOTFS/etc/sudoers.d/cutefish-live" >/dev/null
+sudo chmod 0440 "$AIROOTFS/etc/sudoers.d/cutefish-live"
+echo "%wheel ALL=(ALL:ALL) ALL" | sudo tee "$AIROOTFS/etc/sudoers.d/99-wheel" >/dev/null
+sudo chmod 0440 "$AIROOTFS/etc/sudoers.d/99-wheel"
+
+# Polkit rule so the live user can run cutefish-installer without password prompt
+sudo install -d "$AIROOTFS/etc/polkit-1/rules.d"
+sudo tee "$AIROOTFS/etc/polkit-1/rules.d/49-cutefish-installer.rules" >/dev/null <<'RULES'
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.cutefish.installer" &&
+        subject.user == "cutefish") {
+        return polkit.Result.YES;
+    }
+});
+RULES
+
+# Enable plymouth hook in the live ISO's own initramfs
+if [ -f "$AIROOTFS/etc/mkinitcpio.conf.d/archiso.conf" ]; then
+    sudo python3 - "$AIROOTFS/etc/mkinitcpio.conf.d/archiso.conf" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+s = re.sub(r'^HOOKS=\((.*)\)$', lambda m: m.group(0) if 'plymouth' in m.group(1) else m.group(0).replace('kms', 'kms plymouth', 1), s, flags=re.M)
+p.write_text(s)
+PY
+fi
+
+# Live setup script (runs BEFORE display-manager.service so home, dirs & desktop shortcut exist)
+sudo tee "$AIROOTFS/usr/local/bin/cutefish-live-setup" >/dev/null <<'SETUP'
+#!/bin/bash
+set -euo pipefail
+LIVE_USER="cutefish"
+LIVE_HOME="/home/$LIVE_USER"
+
+if ! id "$LIVE_USER" &>/dev/null; then
+    useradd -m -G wheel,video,audio,input,storage,network -s /bin/zsh "$LIVE_USER"
+fi
+passwd -d "$LIVE_USER" 2>/dev/null || true
+
+install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop"
+install -d -o cutefish-greeter -g cutefish-greeter /var/lib/cutefish-greeter 2>/dev/null || true
+install -d -m 755 /var/lib/cutefish-dm
+
+if [ -f /usr/share/applications/cutefish-installer.desktop ]; then
+    cp /usr/share/applications/cutefish-installer.desktop "$LIVE_HOME/Desktop/cutefish-installer.desktop"
+    chown "$LIVE_USER:$LIVE_USER" "$LIVE_HOME/Desktop/cutefish-installer.desktop"
+    chmod +x "$LIVE_HOME/Desktop/cutefish-installer.desktop"
+fi
+SETUP
+sudo chmod 755 "$AIROOTFS/usr/local/bin/cutefish-live-setup"
+
+sudo tee "$AIROOTFS/usr/lib/systemd/system/cutefish-live-setup.service" >/dev/null <<'SERVICE'
+[Unit]
+Description=Cutefish OS Live Session Setup
+After=systemd-sysusers.service local-fs.target
+Before=display-manager.service cutefish-dm.service
+ConditionPathExists=!/var/lib/cutefish-live-setup-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cutefish-live-setup
+ExecStartPost=/usr/bin/touch /var/lib/cutefish-live-setup-done
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+# Enable services via symlinks (official stack: cutefish-dm, NetworkManager, bluetooth)
+sudo install -d "$AIROOTFS/etc/systemd/system/multi-user.target.wants"
+sudo ln -sf /usr/lib/systemd/system/cutefish-live-setup.service "$AIROOTFS/etc/systemd/system/multi-user.target.wants/cutefish-live-setup.service"
+sudo ln -sf /usr/lib/systemd/system/NetworkManager.service "$AIROOTFS/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
+sudo ln -sf /usr/lib/systemd/system/bluetooth.service "$AIROOTFS/etc/systemd/system/multi-user.target.wants/bluetooth.service"
+sudo ln -sf /usr/lib/systemd/system/cutefish-dm.service "$AIROOTFS/etc/systemd/system/display-manager.service"
+sudo ln -sf /usr/lib/systemd/system/graphical.target "$AIROOTFS/etc/systemd/system/default.target"
+
+echo "  ✅ Live session configured"
+
+# ─── Step 6: Customize GRUB (matching official Cutefish nightly ISO) ───
+echo ""
+echo "▶ [6/9] Customizing GRUB with official Cutefish theme..."
+
+if [ -d /usr/share/grub/themes/cutefish ]; then
+    sudo install -d "$PROFILE/grub/themes/cutefish"
+    sudo cp -a /usr/share/grub/themes/cutefish/* "$PROFILE/grub/themes/cutefish/"
+fi
+
+sudo tee "$PROFILE/grub/grub.cfg" >/dev/null <<'GRUB'
+insmod all_video
+insmod font
+insmod gfxterm
+insmod png
+
+set default="0"
+set gfxmode=800x600
+set gfxpayload=keep
+
+if loadfont unicode; then
+    terminal_output gfxterm
+fi
+
+if [ -e /boot/grub/themes/cutefish/theme.txt ]; then
+    set theme=/boot/grub/themes/cutefish/theme.txt
+fi
+
+# Igual à ISO oficial: entra direto no Live com Plymouth; Esc no 1º segundo mostra o menu.
+set timeout=1
+set timeout_style=hidden
+
+menuentry "Cutefish OS (Arch Linux)" --class linux {
+    set gfxpayload=keep
+    linux /%INSTALL_DIR%/boot/x86_64/vmlinuz-linux archisobasedir=%INSTALL_DIR% archisolabel=%ARCHISO_LABEL% cow_spacesize=4G quiet loglevel=3 splash plymouth.force-scale=1 nouveau.atomic=1
+    initrd /%INSTALL_DIR%/boot/x86_64/initramfs-linux.img
+}
+
+menuentry "Cutefish OS — Safe Graphics" --class linux {
+    set gfxpayload=keep
+    linux /%INSTALL_DIR%/boot/x86_64/vmlinuz-linux archisobasedir=%INSTALL_DIR% archisolabel=%ARCHISO_LABEL% cow_spacesize=4G nomodeset nosplash
+    initrd /%INSTALL_DIR%/boot/x86_64/initramfs-linux.img
+}
+
+if [ "${grub_platform}" = "efi" ]; then
+    menuentry "UEFI Firmware Settings" {
+        fwsetup
+    }
+fi
+
+menuentry "System restart" {
+    reboot
+}
+
+menuentry "System shutdown" {
+    halt
+}
+GRUB
+
+sudo tee "$PROFILE/grub/loopback.cfg" >/dev/null <<'LOOP'
+menuentry "Cutefish OS (Arch Linux)" --class linux {
+    set gfxpayload=keep
+    linux /%INSTALL_DIR%/boot/x86_64/vmlinuz-linux archisobasedir=%INSTALL_DIR% archisolabel=%ARCHISO_LABEL% img_dev=$imgdevpath img_loop=$isofile cow_spacesize=4G quiet loglevel=3 splash plymouth.force-scale=1 nouveau.atomic=1
+    initrd /%INSTALL_DIR%/boot/x86_64/initramfs-linux.img
+}
+LOOP
+
+echo "  ✅ Boot menu customized"
+
+# ─── Step 7: Update profiledef.sh ───
+echo ""
+echo "▶ [7/9] Updating profile definition..."
+sudo tee "$PROFILE/profiledef.sh" >/dev/null <<'PROFILEDEF'
+#!/usr/bin/env bash
+iso_name="cutefish-arch"
+iso_label="CUTEFISH_ARCH_$(date +%Y%m)"
+iso_publisher="Cutefish OS (Arch Linux)"
+iso_application="Cutefish OS Live/Install Medium"
+iso_version="$(date +%Y.%m.%d)"
+install_dir="arch"
+buildmodes=('iso')
+bootmodes=(
+    'bios.syslinux.mbr'
+    'bios.syslinux.eltorito'
+    'uefi-ia32.grub.esp'
+    'uefi-x64.grub.esp'
+    'uefi-ia32.grub.eltorito'
+    'uefi-x64.grub.eltorito'
+)
+arch="x86_64"
+pacman_conf="pacman.conf"
+airootfs_image_type="squashfs"
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
+file_permissions=(
+    ["/etc/sudoers.d/cutefish-live"]="0:0:0440"
+    ["/etc/sudoers.d/cutefish-appcenter"]="0:0:0440"
+    ["/etc/sudoers.d/99-wheel"]="0:0:0440"
+    ["/usr/local/bin/cutefish-live-setup"]="0:0:0755"
+    ["/usr/local/lib/cutefish-extras/run-install.sh"]="0:0:0755"
+    ["/usr/local/lib/cutefish-extras/pacman-wrapper.sh"]="0:0:0755"
+)
+PROFILEDEF
+
+echo "  ✅ Profile definition updated"
+
+# ─── Step 8: Build the ISO ───
+echo ""
+echo "▶ [8/9] Building ISO with mkarchiso..."
+echo "  This will take 10-25 minutes depending on download speed..."
+echo ""
+
+sudo mkarchiso -v -w "$WORK" -o "$OUT" "$PROFILE"
+
+# ─── Step 9: Verify ───
+echo ""
+echo "▶ [9/9] Verifying..."
+ISO_FILE=$(ls -t "$OUT"/*.iso 2>/dev/null | head -1)
+if [ -z "$ISO_FILE" ]; then
+    echo "  ❌ ISO not found in $OUT/" >&2
+    exit 1
+fi
+
+ISO_SIZE=$(du -sh "$ISO_FILE" | cut -f1)
+echo ""
+echo "╔══════════════════════════════════════════════════════════════╗"
+echo "║  🎉 Cutefish OS (Arch) ISO built successfully!              ║"
+echo "╠══════════════════════════════════════════════════════════════╣"
+echo "║  File: $(basename "$ISO_FILE")"
+echo "║  Size: $ISO_SIZE"
+echo "║  Path: $ISO_FILE"
+echo "╚══════════════════════════════════════════════════════════════╝"
+echo "BUILD_ISO_OK"

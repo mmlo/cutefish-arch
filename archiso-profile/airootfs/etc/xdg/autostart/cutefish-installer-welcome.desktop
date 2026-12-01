@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Install CuteFish OS
+Name[pt_BR]=Instalar CuteFish OS
+Comment=Launch the CuteFish OS installer
+Comment[pt_BR]=Iniciar o instalador do CuteFish OS
+Exec=cutefish-install-launcher
+Icon=cutefish-installer
+Terminal=false
+NoDisplay=false
+X-GNOME-Autostart-Phase=Application
+X-GNOME-Autostart-Delay=3
+OnlyShowIn=CuteFish;

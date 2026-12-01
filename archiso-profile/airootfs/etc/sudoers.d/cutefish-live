@@ -1,0 +1,2 @@
+# Live session: cutefish user has passwordless sudo
+cutefish ALL=(ALL) NOPASSWD: ALL

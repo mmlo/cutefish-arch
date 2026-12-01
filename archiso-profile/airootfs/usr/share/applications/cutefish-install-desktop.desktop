@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Install CuteFish OS
+Name[pt_BR]=Instalar CuteFish OS
+Comment=Install CuteFish OS to your hard drive
+Comment[pt_BR]=Instale o CuteFish OS no seu disco rígido
+Exec=cutefish-install-launcher
+Icon=cutefish-installer
+Terminal=false
+Categories=System;
+StartupNotify=true
+X-GNOME-Autostart-enabled=false

@@ -1,0 +1,4 @@
+#!/bin/bash
+# Launcher wrapper: starts cutefish-installer with Polkit elevation.
+# Placed on the desktop and app menu for easy access.
+exec pkexec cutefish-installer "$@"

@@ -1,0 +1,16 @@
+# Disk images, ISOs & EFI NVRAM
+*.iso
+*.qcow2
+*.img
+*.fd
+iso-out/
+work/
+out/
+
+# Build & debug artifacts
+*.log
+*.png
+*.jpg
+__pycache__/
+*.pyc
+.DS_Store

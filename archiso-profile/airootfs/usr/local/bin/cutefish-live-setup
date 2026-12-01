@@ -1,0 +1,42 @@
+#!/bin/bash
+# CuteFish OS — Live session initialization
+# This runs once at boot via systemd to set up the live environment.
+set -euo pipefail
+
+LIVE_USER="cutefish"
+HOME="/home/$LIVE_USER"
+
+# ─── Create live user if missing ───
+if ! id "$LIVE_USER" &>/dev/null; then
+    useradd -m -G wheel,video,audio,input,storage,network -s /bin/zsh "$LIVE_USER"
+    passwd -d "$LIVE_USER"
+fi
+
+# ─── Ensure home directory exists and has correct permissions ───
+install -d -o "$LIVE_USER" -g "$LIVE_USER" "$HOME"
+
+# ─── Create XDG user dirs ───
+su - "$LIVE_USER" -c "xdg-user-dirs-update" 2>/dev/null || true
+
+# ─── Set up desktop installer shortcut ───
+DESKTOP_DIR="$HOME/Desktop"
+install -d -o "$LIVE_USER" -g "$LIVE_USER" "$DESKTOP_DIR"
+cp /usr/share/applications/cutefish-installer.desktop "$DESKTOP_DIR/" 2>/dev/null || true
+chown "$LIVE_USER:$LIVE_USER" "$DESKTOP_DIR/"* 2>/dev/null || true
+
+# ─── Enable essential services (if not already) ───
+systemctl enable --now NetworkManager 2>/dev/null || true
+systemctl enable --now sddm 2>/dev/null || true
+systemctl enable --now bluetooth 2>/dev/null || true
+
+# ─── Plymouth: set CuteFish theme if available ───
+if [ -d /usr/share/plymouth/themes/cutefish-logo ]; then
+    plymouth-set-default-theme cutefish-logo 2>/dev/null || true
+fi
+
+# ─── Auto-launch installer if kernel parameter set ───
+if grep -q 'cutefish.autoinstall=1' /proc/cmdline; then
+    su - "$LIVE_USER" -c "nohup cutefish-installer &>/dev/null &" || true
+fi
+
+echo "CuteFish OS live session initialized."
