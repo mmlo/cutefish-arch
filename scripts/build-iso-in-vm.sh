@@ -142,7 +142,36 @@ nodejs
 npm
 git
 base-devel
+gtk3
+libarchive
+libmtp
+smbclient
+libssh
+libheif
+libjxl
+openjpeg2
+highway
+abseil-cpp
+libwebp
+libtiff
+lcms2
 PACKAGES
+
+# Auto-detect ALL official repo packages owning shared libraries linked by any Cutefish binary/plugin
+# (intersected with pacman -Ssq so AUR/local libs like lzfse/libical3 stay in the binary overlay)
+echo "  Auto-detecting runtime shared library dependencies via ldd..."
+comm -12 \
+    <(ldd /usr/bin/cutefish-* /usr/libexec/cutefish-* /usr/lib/libcutefish*.so* \
+          /usr/lib/qt6/plugins/*/libcutefish* 2>/dev/null \
+          | awk '/=> \//{print $3}' | sort -u \
+          | xargs -r pacman -Qoq 2>/dev/null | sort -u) \
+    <(pacman -Ssq | sort -u) \
+    >> "$PROFILE/packages.x86_64" || true
+
+# Deduplicate packages.x86_64 while preserving comments/order
+awk '/^[[:space:]]*(#|$)/ { print; next } !seen[$0]++ { print }' \
+    "$PROFILE/packages.x86_64" > "$PROFILE/packages.x86_64.tmp"
+mv "$PROFILE/packages.x86_64.tmp" "$PROFILE/packages.x86_64"
 
 # ─── Step 4: Create the Cutefish binary & asset overlay ───
 echo ""
@@ -384,10 +413,12 @@ if ! id "$LIVE_USER" &>/dev/null; then
     useradd -m -G wheel,video,audio,input,storage,network -s /bin/zsh "$LIVE_USER"
 fi
 passwd -d "$LIVE_USER" 2>/dev/null || true
+usermod -U "$LIVE_USER" 2>/dev/null || true
 
 install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop"
 install -d -o cutefish-greeter -g cutefish-greeter /var/lib/cutefish-greeter 2>/dev/null || true
 install -d -m 755 /var/lib/cutefish-dm
+fc-cache -f 2>/dev/null || true
 
 if [ -f /usr/share/applications/cutefish-installer.desktop ]; then
     cp /usr/share/applications/cutefish-installer.desktop "$LIVE_HOME/Desktop/cutefish-installer.desktop"
