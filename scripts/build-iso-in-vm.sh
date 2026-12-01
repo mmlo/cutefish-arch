@@ -39,6 +39,25 @@ sudo rm -rf "$PROFILE" "$WORK"
 mkdir -p "$PROFILE" "$WORK" "$OUT"
 cp -a /usr/share/archiso/configs/releng/* "$PROFILE/"
 
+# Enable [multilib] repository so Steam & 32-bit Vulkan/Wine libs work out of the box
+enable_multilib() {
+    local conf="$1"
+    [ -f "$conf" ] || return 0
+    sudo python3 - "$conf" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+s = re.sub(r'^#\[multilib\]\n#Include = /etc/pacman\.d/mirrorlist',
+           '[multilib]\nInclude = /etc/pacman.d/mirrorlist', s, flags=re.M)
+p.write_text(s)
+PY
+}
+enable_multilib "$PROFILE/pacman.conf"
+sudo install -d "$PROFILE/airootfs/etc"
+[ -f "$PROFILE/airootfs/etc/pacman.conf" ] || sudo cp -a /etc/pacman.conf "$PROFILE/airootfs/etc/pacman.conf"
+enable_multilib "$PROFILE/airootfs/etc/pacman.conf"
+
 # ─── Step 3: Customize packages ───
 echo ""
 echo "▶ [3/9] Customizing package list..."

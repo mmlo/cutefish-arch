@@ -295,11 +295,21 @@ new_live = r'''bool InstallJob::removeLivePackages()
              "/usr/local/bin/cutefish-live-setup",
              "/etc/polkit-1/rules.d/49-cutefish-installer.rules",
              "/var/lib/cutefish-live-setup-done",
+             "/etc/systemd/system/etc-pacman.d-gnupg.mount",
+             "/etc/systemd/system/pacman-init.service",
+             "/etc/systemd/system/multi-user.target.wants/pacman-init.service",
          }) {
         fs::remove(inTarget(path), error);
     }
     fs::remove_all(inTarget("/etc/systemd/system/getty@tty1.service.d"), error);
     fs::remove_all(inTarget("/etc/mkinitcpio.conf.d"), error);
+
+    // Initialize permanent pacman keyring on the installed system (offline from archlinux-keyring)
+    if (!fs::exists(inTarget("/etc/pacman.d/gnupg/trustdb.gpg"))) {
+        chroot({"pacman-key", "--init"});
+        chroot({"pacman-key", "--populate", "archlinux"});
+        m_error.clear();
+    }
     return true;
 }'''
 assert old_live in s, "installjob.cpp removeLivePackages anchor not found"

@@ -21,9 +21,18 @@ valid_pkg_name() {
 
 aur_install() {
     local pkg="$1"
-    cd "$AUR"
-    [ -d "$pkg/.git" ] || git clone --quiet "https://aur.archlinux.org/$pkg.git"
-    yay -S --needed --noconfirm --sudoflags -n "$pkg"
+    sudo -n "$EXTRAS/pacman-wrapper.sh" sync
+    yay -S --needed --noconfirm --pgpfetch --sudoflags -n "$pkg"
+}
+
+import_gpg_key() {
+    local url="$1" fpr="$2"
+    if gpg --list-keys "$fpr" >/dev/null 2>&1; then
+        return 0
+    fi
+    echo "Importing official signing key ($fpr)..."
+    curl -fsSL "$url" | gpg --import 2>/dev/null || \
+        gpg --keyserver keyserver.ubuntu.com --recv-keys "$fpr" 2>/dev/null || true
 }
 
 pacman_install() { sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh install "$@"; }
@@ -86,7 +95,7 @@ case "$KEY" in
     browser-edge)             aur_install microsoft-edge-stable-bin ;;
     browser-edge-remove)      pacman_remove microsoft-edge-stable-bin ;;
 
-    browser-vivaldi)          aur_install vivaldi ;;
+    browser-vivaldi)          pacman_install vivaldi ;;
     browser-vivaldi-remove)   pacman_remove vivaldi ;;
 
     # ─────────────── AI ───────────────
@@ -204,7 +213,10 @@ EOF
 
     # ─────────────── Tools ───────────────
 
-    tools-1password)          aur_install 1password ;;
+    tools-1password)
+        import_gpg_key "https://downloads.1password.com/linux/keys/1password.asc" "3FEF9748469ADBE15DA7CA80AC2D62742012EA22"
+        aur_install 1password
+        ;;
     tools-1password-remove)   pacman_remove 1password ;;
 
     tools-vscode)             aur_install visual-studio-code-bin ;;
@@ -226,7 +238,10 @@ EOF
     tools-discord)            pacman_install discord ;;
     tools-discord-remove)     pacman_remove discord ;;
 
-    tools-spotify)            aur_install spotify ;;
+    tools-spotify)
+        import_gpg_key "https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.gpg" "E1096BCBFF6D418796DE78515384CE82BA52C83A"
+        aur_install spotify
+        ;;
     tools-spotify-remove)     pacman_remove spotify ;;
 
     tools-vlc)                pacman_install vlc ;;

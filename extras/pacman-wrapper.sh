@@ -1,7 +1,6 @@
 #!/bin/bash
 # Wrapper script for pacman operations from App Center.
-# Only allows safe install (-S) and remove (-Rns) operations.
-# Blocks dangerous operations and protects essential system packages.
+# Handles sync DB bootstrap on fresh installs, keyring safety, and protects essential packages.
 set -euo pipefail
 
 ACTION="${1:-}"
@@ -14,7 +13,7 @@ PROTECTED=(
     pacman archlinux-keyring systemd-sysvcompat
     cutefish-toolkit cutefish-framework cutefish-compositor
     cutefish-core cutefish-settings cutefish-icons
-    sddm networkmanager openssh
+    sddm cutefish-dm networkmanager openssh
 )
 
 is_protected() {
@@ -25,9 +24,45 @@ is_protected() {
     return 1
 }
 
+ensure_keyring() {
+    if [ ! -f /etc/pacman.d/gnupg/trustdb.gpg ]; then
+        if systemctl is-active --quiet pacman-init.service 2>/dev/null; then
+            echo "Waiting for pacman keyring initialization..."
+            for _ in $(seq 1 30); do
+                [ -f /etc/pacman.d/gnupg/trustdb.gpg ] && break
+                sleep 1
+            done
+        fi
+        if [ ! -f /etc/pacman.d/gnupg/trustdb.gpg ]; then
+            echo "Initializing Arch Linux pacman keyring..."
+            /usr/bin/pacman-key --init
+            /usr/bin/pacman-key --populate archlinux
+        fi
+    fi
+}
+
+ensure_sync_db() {
+    local need_sync=0
+    [ -f /var/lib/pacman/sync/core.db ] || need_sync=1
+    [ -f /var/lib/pacman/sync/extra.db ] || need_sync=1
+    if grep -qE '^\[multilib\]' /etc/pacman.conf 2>/dev/null && [ ! -f /var/lib/pacman/sync/multilib.db ]; then
+        need_sync=1
+    fi
+    if [ "$need_sync" = "1" ]; then
+        echo "Synchronizing Arch Linux package databases (first run)..."
+        /usr/bin/pacman -Sy --noconfirm
+    fi
+}
+
 case "$ACTION" in
+    sync)
+        ensure_keyring
+        ensure_sync_db
+        ;;
     install)
-        exec /usr/bin/pacman -S --needed --noconfirm "$@"
+        ensure_keyring
+        # Full sync+upgrade prevents partial upgrades on Arch Linux and downloads missing sync DBs
+        exec /usr/bin/pacman -Syu --needed --noconfirm "$@"
         ;;
     remove)
         for pkg in "$@"; do
@@ -39,6 +74,7 @@ case "$ACTION" in
         exec /usr/bin/pacman -Rns --noconfirm "$@"
         ;;
     upgrade)
+        ensure_keyring
         exec /usr/bin/pacman -Syu --noconfirm
         ;;
     docker-setup)
@@ -82,10 +118,11 @@ case "$ACTION" in
         exec /usr/bin/pacman -Q "$@"
         ;;
     search)
-        exec /usr/bin/pacman -Ss "$@"
+        ensure_sync_db >/dev/null 2>&1 || true
+        exec env LC_ALL=C /usr/bin/pacman -Ss "$@"
         ;;
     *)
-        echo "ERROR: Unknown action '$ACTION'. Allowed: install, remove, upgrade, query, search" >&2
+        echo "ERROR: Unknown action '$ACTION'. Allowed: sync, install, remove, upgrade, query, search" >&2
         exit 1
         ;;
 esac

@@ -60,10 +60,11 @@ PY
 }
 
 app_spec() {
-    # Prints: repo \t asset_regex \t silent_mode \t display_name \t icon \t category \t rel_exe \t rel_uninst \t rel_dir
+    # Prints pipe-separated fields (non-whitespace IFS so empty fields never collapse):
+    # repo|asset_regex|silent_mode|display_name|icon|category|rel_exe|rel_uninst|rel_dir
     case "$1" in
         notepadpp)
-            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+            printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
                 "notepad-plus-plus/notepad-plus-plus" 'Installer\.x64\.exe$' "nsis" \
                 "Notepad++" "notepad-plus-plus.png" "Development;TextEditor;" \
                 "Program Files/Notepad++/notepad++.exe" \
@@ -71,7 +72,7 @@ app_spec() {
                 "Program Files/Notepad++"
             ;;
         7zip)
-            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+            printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
                 "ip7z/7zip" '^7z[0-9]+-x64\.exe$' "nsis" \
                 "7-Zip" "7-zip.png" "Utility;Archiving;" \
                 "Program Files/7-Zip/7zFM.exe" \
@@ -79,15 +80,15 @@ app_spec() {
                 "Program Files/7-Zip"
             ;;
         heidisql)
-            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-                "HeidiSQL/HeidiSQL" 'Setup\.exe$' "inno" \
+            printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+                "HeidiSQL/HeidiSQL" '64_Portable\.zip$' "zip" \
                 "HeidiSQL" "mysql.png" "Development;Database;" \
                 "Program Files/HeidiSQL/heidisql.exe" \
-                "Program Files/HeidiSQL/unins000.exe" \
+                "" \
                 "Program Files/HeidiSQL"
             ;;
         windirstat)
-            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+            printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
                 "windirstat/windirstat" 'WinDirStat-x64\.msi$' "msi" \
                 "WinDirStat" "windows-11.png" "System;Utility;" \
                 "Program Files/WinDirStat/WinDirStat.exe" \
@@ -144,7 +145,7 @@ case "$ACTION" in
     is-installed)
         APP="${1:-}"
         [ -n "$APP" ] && command -v wine >/dev/null 2>&1 || exit 1
-        IFS=$'\t' read -r _ _ _ _ _ _ REL_EXE _ _ < <(app_spec "$APP")
+        IFS='|' read -r _ _ _ _ _ _ REL_EXE _ _ < <(app_spec "$APP")
         [ -f "$WINEPREFIX/drive_c/$REL_EXE" ] && exit 0
         exit 1
         ;;
@@ -153,7 +154,7 @@ case "$ACTION" in
         APP="${1:-}"
         [ -n "$APP" ] || { echo "Usage: wine-helper.sh install <appId>" >&2; exit 1; }
         ensure_prefix
-        IFS=$'\t' read -r REPO REGEX MODE NAME ICON CATS REL_EXE _ _ < <(app_spec "$APP")
+        IFS='|' read -r REPO REGEX MODE NAME ICON CATS REL_EXE _ REL_DIR < <(app_spec "$APP")
         echo "Resolving latest official Windows installer for $NAME..."
         IFS=$'\t' read -r URL VER FNAME < <(gh_release "$REPO" "$REGEX")
 
@@ -168,10 +169,14 @@ case "$ACTION" in
                 wine "$TMP_FILE" /S
                 ;;
             inno)
-                wine "$TMP_FILE" /VERYSILENT /NORESTART /SP-
+                wine "$TMP_FILE" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
                 ;;
             msi)
                 wine msiexec /i "$TMP_FILE" /qn /norestart
+                ;;
+            zip)
+                mkdir -p "$WINEPREFIX/drive_c/$REL_DIR"
+                unzip -oq "$TMP_FILE" -d "$WINEPREFIX/drive_c/$REL_DIR"
                 ;;
         esac
         wineserver -w >/dev/null 2>&1 || true
@@ -203,7 +208,7 @@ EOF
     remove)
         APP="${1:-}"
         [ -n "$APP" ] || { echo "Usage: wine-helper.sh remove <appId>" >&2; exit 1; }
-        IFS=$'\t' read -r _ _ _ NAME _ _ _ REL_UNINST REL_DIR < <(app_spec "$APP")
+        IFS='|' read -r _ _ _ NAME _ _ _ REL_UNINST REL_DIR < <(app_spec "$APP")
         if command -v wine >/dev/null 2>&1 && [ -n "$REL_UNINST" ] && [ -f "$WINEPREFIX/drive_c/$REL_UNINST" ]; then
             echo "Running uninstaller for $NAME..."
             wine "$WINEPREFIX/drive_c/$REL_UNINST" /S /VERYSILENT /NORESTART >/dev/null 2>&1 || true

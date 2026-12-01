@@ -88,6 +88,7 @@ translations = [
     ("Pacman", "Pacman"),
     ("AUR", "AUR"),
     ("Install", "Instalar"),
+    ("Locked", "Bloqueado"),
     ("Uninstall", "Desinstalar"),
     ("System", "Sistema"),
     ("Cancel", "Cancelar"),
