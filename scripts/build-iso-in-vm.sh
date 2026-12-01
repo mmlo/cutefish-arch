@@ -274,12 +274,16 @@ for f in /usr/share/polkit-1/rules.d/60-cutefish-*; do
     [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/share/polkit-1/rules.d/"
 done
 
-# Systemd units, sysusers.d & PAM (already Arch-adapted by 29-official-boot-and-dm.sh)
-sudo install -d "$AIROOTFS/usr/lib/systemd/system" "$AIROOTFS/usr/lib/sysusers.d" "$AIROOTFS/etc/pam.d"
+# Systemd units, sysusers.d, tmpfiles.d & PAM (already Arch-adapted by 29-official-boot-and-dm.sh)
+sudo install -d "$AIROOTFS/usr/lib/systemd/system" "$AIROOTFS/usr/lib/sysusers.d" "$AIROOTFS/usr/lib/tmpfiles.d" "$AIROOTFS/etc/pam.d"
 for f in /usr/lib/systemd/system/cutefish*.service; do
     [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/lib/systemd/system/"
 done
 [ -f /usr/lib/sysusers.d/cutefish-dm.conf ] && sudo cp -a /usr/lib/sysusers.d/cutefish-dm.conf "$AIROOTFS/usr/lib/sysusers.d/"
+sudo tee "$AIROOTFS/usr/lib/tmpfiles.d/cutefish-dm.conf" >/dev/null <<'TMPF'
+d /var/lib/cutefish-dm 0755 root root -
+d /var/lib/cutefish-greeter 0750 cutefish-greeter cutefish-greeter -
+TMPF
 for f in /etc/pam.d/cutefish*; do
     [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/etc/pam.d/"
 done
@@ -384,7 +388,7 @@ sudo chmod 0440 "$AIROOTFS/etc/sudoers.d/99-wheel"
 sudo install -d "$AIROOTFS/etc/polkit-1/rules.d"
 sudo tee "$AIROOTFS/etc/polkit-1/rules.d/49-cutefish-installer.rules" >/dev/null <<'RULES'
 polkit.addRule(function(action, subject) {
-    if (action.id == "org.cutefish.installer" &&
+    if (action.id.indexOf("org.cutefish.installer") === 0 &&
         subject.user == "cutefish") {
         return polkit.Result.YES;
     }

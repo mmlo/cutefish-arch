@@ -24,6 +24,14 @@ s = p.read_text()
 if 'Icon=system-software-install' in s:
     p.write_text(s.replace('Icon=system-software-install', 'Icon=/usr/share/cutefish-installer/logo.svg', 1))
 
+# 1c. daemon/cutefish-installer.service.in: aceitar /run/archiso/bootmnt (Archiso) além de /run/live/medium (Debian)
+p = Path('daemon/cutefish-installer.service.in')
+s = p.read_text()
+old_svc = 'ConditionPathExists=/run/live/medium'
+new_svc = 'ConditionPathExists=|/run/archiso/bootmnt\nConditionPathExists=|/run/live/medium'
+assert old_svc in s, "cutefish-installer.service.in anchor not found"
+p.write_text(s.replace(old_svc, new_svc, 1))
+
 # 2. daemon/installjob.h: caminhos padrão do Archiso
 p = Path('daemon/installjob.h')
 s = p.read_text()
@@ -186,6 +194,7 @@ new_live = r'''bool InstallJob::removeLivePackages()
              "/usr/share/applications/cutefish-installer.desktop",
              "/etc/systemd/system/multi-user.target.wants/cutefish-live-setup.service",
              "/usr/lib/systemd/system/cutefish-live-setup.service",
+             "/usr/lib/sysusers.d/cutefish-live.conf",
              "/usr/local/bin/cutefish-live-setup",
              "/etc/polkit-1/rules.d/49-cutefish-installer.rules",
              "/var/lib/cutefish-live-setup-done",
@@ -247,13 +256,15 @@ new_boot = r'''bool InstallJob::installBootloader()
                                fs::copy_options::overwrite_existing, error))
                 return fail("Cannot copy kernel image: " + error.message());
         }
-        // Ensure standard Arch mkinitcpio.conf (with plymouth, without archiso live hook)
-        // and linux.preset exist before generating the installed initramfs.
+        // Ensure /etc/vconsole.conf exists (required by sd-vconsole hook) and standard Arch
+        // mkinitcpio.conf (with plymouth, without archiso live hook or chroot-unsafe autodetect)
+        if (!fs::exists(inTarget("/etc/vconsole.conf")))
+            writeFile(inTarget("/etc/vconsole.conf"), "KEYMAP=us\n");
         writeFile(inTarget("/etc/mkinitcpio.conf"),
                   "MODULES=()\n"
                   "BINARIES=()\n"
                   "FILES=()\n"
-                  "HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole plymouth block filesystems fsck)\n");
+                  "HOOKS=(base systemd microcode modconf kms keyboard sd-vconsole plymouth block filesystems fsck)\n");
         fs::create_directories(inTarget("/etc/mkinitcpio.d"), error);
         writeFile(inTarget("/etc/mkinitcpio.d/linux.preset"),
                   "ALL_kver=\"/boot/vmlinuz-linux\"\n"
