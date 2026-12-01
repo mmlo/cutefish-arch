@@ -13,6 +13,28 @@ sudo rm -rf /usr/share/plymouth/themes/cutefish-logo /usr/share/plymouth/themes/
 sudo cp -a ~/cutefish/plymouth-theme/cutefish-logo /usr/share/plymouth/themes/
 sudo cp -a ~/cutefish/plymouth-theme/cutefish-text /usr/share/plymouth/themes/
 
+# Adiciona o selo discreto "Arch Linux Edition" na base inferior do splash oficial
+if [ -f /tmp/arch-badge.png ]; then
+    sudo install -m 644 /tmp/arch-badge.png /usr/share/plymouth/themes/cutefish-logo/arch-badge.png
+    sudo python3 - <<'PY'
+from pathlib import Path
+p = Path('/usr/share/plymouth/themes/cutefish-logo/cutefish-logo.script')
+s = p.read_text()
+marker = 'logo.sprite.SetZ (10000);'
+badge_code = '''logo.sprite.SetZ (10000);
+
+arch_badge.image = Image("arch-badge.png");
+arch_badge.sprite = Sprite(arch_badge.image);
+arch_badge.sprite.SetX (Window.GetWidth()  / 2 - arch_badge.image.GetWidth() / 2);
+arch_badge.sprite.SetY (Window.GetHeight() - arch_badge.image.GetHeight() - 48);
+arch_badge.sprite.SetOpacity (1);
+arch_badge.sprite.SetZ (10000);'''
+if 'arch-badge.png' not in s and marker in s:
+    p.write_text(s.replace(marker, badge_code, 1))
+    print('Plymouth: arch-badge.png posicionado na base inferior')
+PY
+fi
+
 # Adiciona hook plymouth na linha ativa HOOKS=(...) do /etc/mkinitcpio.conf
 sudo python3 - <<'PY'
 import re

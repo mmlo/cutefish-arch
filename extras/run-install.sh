@@ -161,6 +161,43 @@ EOF
             /usr/share/icons/hicolor/512x512/apps/antigravity.png
         ;;
 
+    ai-antigravity-ide)
+        URL='https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.9.0-4671306730438656/linux-x64/Antigravity%20IDE.tar.gz'
+        curl -fsSL -o /tmp/Antigravity-IDE.tar.gz "$URL"
+        sudo -n /usr/bin/rm -rf /opt/antigravity-ide
+        sudo -n /usr/bin/mkdir -p /opt/antigravity-ide
+        sudo -n /usr/bin/tar -xzf /tmp/Antigravity-IDE.tar.gz -C /opt/antigravity-ide --strip-components=1
+        rm -f /tmp/Antigravity-IDE.tar.gz
+        BIN=""
+        for cand in /opt/antigravity-ide/antigravity /opt/antigravity-ide/antigravity-ide /opt/antigravity-ide/bin/antigravity; do
+            if [ -x "$cand" ]; then BIN="$cand"; break; fi
+        done
+        if [ -z "$BIN" ]; then
+            BIN=$(find /opt/antigravity-ide -maxdepth 2 -type f -executable | head -1)
+        fi
+        [ -n "$BIN" ] || { echo "Executable not found in /opt/antigravity-ide" >&2; exit 1; }
+        sudo -n /usr/bin/ln -sf "$BIN" /usr/bin/antigravity-ide
+        copy_icon google-antigravity.png /usr/share/pixmaps/antigravity-ide-logo.png \
+            'https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png'
+        cat > /tmp/antigravity-ide.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Antigravity IDE
+Comment=Google Antigravity IDE
+Exec=/usr/bin/antigravity-ide --ozone-platform=wayland %F
+Icon=/usr/share/pixmaps/antigravity-ide-logo.png
+Categories=Development;IDE;
+StartupNotify=true
+EOF
+        sudo -n /usr/bin/cp /tmp/antigravity-ide.desktop /usr/share/applications/antigravity-ide.desktop
+        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+    ai-antigravity-ide-remove)
+        sudo -n /usr/bin/rm -rf /opt/antigravity-ide /usr/bin/antigravity-ide \
+            /usr/share/applications/antigravity-ide.desktop /usr/share/pixmaps/antigravity-ide-logo.png
+        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        ;;
+
     # ─────────────── Tools ───────────────
 
     tools-1password)          aur_install 1password ;;
@@ -168,6 +205,16 @@ EOF
 
     tools-vscode)             aur_install visual-studio-code-bin ;;
     tools-vscode-remove)      pacman_remove visual-studio-code-bin ;;
+
+    tools-docker)
+        pacman_install docker docker-compose
+        sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh docker-setup "$USER"
+        echo "Note: log out and back in for docker group membership to take effect."
+        ;;
+    tools-docker-remove)
+        pacman_remove docker-compose
+        pacman_remove docker
+        ;;
 
     tools-telegram)           pacman_install telegram-desktop ;;
     tools-telegram-remove)    pacman_remove telegram-desktop ;;

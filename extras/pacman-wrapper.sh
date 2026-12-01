@@ -41,6 +41,15 @@ case "$ACTION" in
     upgrade)
         exec /usr/bin/pacman -Syu --noconfirm
         ;;
+    docker-setup)
+        local_user="${1:-}"
+        if [[ ! "$local_user" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+            echo "ERROR: Invalid username '$local_user'" >&2
+            exit 1
+        fi
+        /usr/bin/systemctl enable --now docker.service
+        /usr/bin/usermod -aG docker "$local_user"
+        ;;
     query)
         exec /usr/bin/pacman -Q "$@"
         ;;
