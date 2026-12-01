@@ -87,6 +87,7 @@ pipewire
 pipewire-pulse
 pipewire-alsa
 wireplumber
+rtkit
 
 # System services & desktop integration
 accountsservice
@@ -390,17 +391,44 @@ polkit.addRule(function(action, subject) {
 });
 RULES
 
-# Enable plymouth hook in the live ISO's own initramfs
+# Enable kms + plymouth hooks in the live ISO's own initramfs so the Cutefish + Arch badge splash renders immediately
 if [ -f "$AIROOTFS/etc/mkinitcpio.conf.d/archiso.conf" ]; then
     sudo python3 - "$AIROOTFS/etc/mkinitcpio.conf.d/archiso.conf" <<'PY'
 import re, sys
 from pathlib import Path
 p = Path(sys.argv[1])
 s = p.read_text()
-s = re.sub(r'^HOOKS=\((.*)\)$', lambda m: m.group(0) if 'plymouth' in m.group(1) else m.group(0).replace('kms', 'kms plymouth', 1), s, flags=re.M)
+def add_plymouth(m):
+    hooks = m.group(1).split()
+    if 'kms' not in hooks:
+        idx = hooks.index('udev') + 1 if 'udev' in hooks else 1
+        hooks.insert(idx, 'kms')
+    if 'plymouth' not in hooks:
+        idx = hooks.index('kms') + 1
+        hooks.insert(idx, 'plymouth')
+    return f"HOOKS=({' '.join(hooks)})"
+s = re.sub(r'^HOOKS=\((.*)\)$', add_plymouth, s, flags=re.M)
 p.write_text(s)
+print("  archiso.conf HOOKS:", [l for l in s.splitlines() if l.startswith("HOOKS=")])
 PY
 fi
+
+# Clean default .zshrc for live user and installed users (prevents zsh-newuser-install wizard)
+sudo install -d "$AIROOTFS/etc/skel"
+sudo tee "$AIROOTFS/etc/skel/.zshrc" >/dev/null <<'ZSHRC'
+HISTFILE=~/.zsh_history
+HISTSIZE=5000
+SAVEHIST=5000
+setopt HIST_IGNORE_DUPS SHARE_HISTORY AUTO_CD
+autoload -Uz compinit && compinit
+PROMPT='%F{39}%n@%m%f %F{blue}%~%f %# '
+[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ] && source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+[ -r /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+ZSHRC
+
+# Clear releng's Arch installation-guide MOTD
+sudo rm -f "$AIROOTFS/etc/motd"
+sudo touch "$AIROOTFS/etc/motd"
 
 # Live setup script (runs BEFORE display-manager.service so home, dirs & desktop shortcut exist)
 sudo tee "$AIROOTFS/usr/local/bin/cutefish-live-setup" >/dev/null <<'SETUP'
@@ -416,6 +444,9 @@ passwd -d "$LIVE_USER" 2>/dev/null || true
 usermod -U "$LIVE_USER" 2>/dev/null || true
 
 install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop"
+if [ -f /etc/skel/.zshrc ] && [ ! -f "$LIVE_HOME/.zshrc" ]; then
+    install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.zshrc "$LIVE_HOME/.zshrc"
+fi
 install -d -o cutefish-greeter -g cutefish-greeter /var/lib/cutefish-greeter 2>/dev/null || true
 install -d -m 755 /var/lib/cutefish-dm
 fc-cache -f 2>/dev/null || true
@@ -523,39 +554,75 @@ LOOP
 
 echo "  ✅ Boot menu customized"
 
-# ─── Step 7: Update profiledef.sh ───
+# ─── Step 7: Update profiledef.sh (auto-preserving +x for ALL executables in airootfs!) ───
 echo ""
 echo "▶ [7/9] Updating profile definition..."
-sudo tee "$PROFILE/profiledef.sh" >/dev/null <<'PROFILEDEF'
-#!/usr/bin/env bash
-iso_name="cutefish-arch"
-iso_label="CUTEFISH_ARCH_$(date +%Y%m)"
-iso_publisher="Cutefish OS (Arch Linux)"
-iso_application="Cutefish OS Live/Install Medium"
-iso_version="$(date +%Y.%m.%d)"
-install_dir="arch"
-buildmodes=('iso')
-bootmodes=(
-    'bios.syslinux.mbr'
-    'bios.syslinux.eltorito'
-    'uefi-ia32.grub.esp'
-    'uefi-x64.grub.esp'
-    'uefi-ia32.grub.eltorito'
-    'uefi-x64.grub.eltorito'
-)
-arch="x86_64"
-pacman_conf="pacman.conf"
-airootfs_image_type="squashfs"
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
-file_permissions=(
-    ["/etc/sudoers.d/cutefish-live"]="0:0:0440"
-    ["/etc/sudoers.d/cutefish-appcenter"]="0:0:0440"
-    ["/etc/sudoers.d/99-wheel"]="0:0:0440"
-    ["/usr/local/bin/cutefish-live-setup"]="0:0:0755"
-    ["/usr/local/lib/cutefish-extras/run-install.sh"]="0:0:0755"
-    ["/usr/local/lib/cutefish-extras/pacman-wrapper.sh"]="0:0:0755"
-)
-PROFILEDEF
+sudo python3 - "$PROFILE" "$AIROOTFS" <<'PY'
+import os, stat, sys
+from pathlib import Path
+
+profile = Path(sys.argv[1])
+airootfs = Path(sys.argv[2])
+
+perms = {}
+# Preserve 0755 for every regular executable file in airootfs (mkarchiso resets unlisted files to 0644!)
+for root, dirs, files in os.walk(airootfs):
+    for name in files:
+        full = Path(root) / name
+        if full.is_symlink():
+            continue
+        mode = full.lstat().st_mode
+        if stat.S_ISREG(mode) and (mode & 0o111):
+            rel = "/" + full.relative_to(airootfs).as_posix()
+            perms[rel] = "0:0:0755"
+
+# Explicit security-sensitive & releng permissions
+explicit = {
+    "/etc/shadow": "0:0:0400",
+    "/etc/gshadow": "0:0:0400",
+    "/root": "0:0:0750",
+    "/etc/sudoers.d/cutefish-live": "0:0:0440",
+    "/etc/sudoers.d/cutefish-appcenter": "0:0:0440",
+    "/etc/sudoers.d/99-wheel": "0:0:0440",
+    "/usr/local/bin/cutefish-live-setup": "0:0:0755",
+    "/usr/local/lib/cutefish-extras/run-install.sh": "0:0:0755",
+    "/usr/local/lib/cutefish-extras/pacman-wrapper.sh": "0:0:0755",
+}
+for rel, perm in explicit.items():
+    if (airootfs / rel.lstrip("/")).exists():
+        perms[rel] = perm
+
+lines = [
+    '#!/usr/bin/env bash',
+    'iso_name="cutefish-arch"',
+    'iso_label="CUTEFISH_ARCH_$(date +%Y%m)"',
+    'iso_publisher="Cutefish OS (Arch Linux)"',
+    'iso_application="Cutefish OS Live/Install Medium"',
+    'iso_version="$(date +%Y.%m.%d)"',
+    'install_dir="arch"',
+    "buildmodes=('iso')",
+    'bootmodes=(',
+    "    'bios.syslinux.mbr'",
+    "    'bios.syslinux.eltorito'",
+    "    'uefi-ia32.grub.esp'",
+    "    'uefi-x64.grub.esp'",
+    "    'uefi-ia32.grub.eltorito'",
+    "    'uefi-x64.grub.eltorito'",
+    ')',
+    'arch="x86_64"',
+    'pacman_conf="pacman.conf"',
+    'airootfs_image_type="squashfs"',
+    "airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')",
+    'file_permissions=(',
+]
+for rel in sorted(perms):
+    esc = rel.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+    lines.append(f'    ["{esc}"]="{perms[rel]}"')
+lines.append(')')
+
+(profile / "profiledef.sh").write_text("\n".join(lines) + "\n")
+print(f"  profiledef.sh generated with {len(perms)} file_permissions entries")
+PY
 
 echo "  ✅ Profile definition updated"
 
