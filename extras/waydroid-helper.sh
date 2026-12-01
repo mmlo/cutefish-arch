@@ -56,15 +56,15 @@ ensure_session_running() {
     local waited=0
     while [ "$waited" -lt 75 ]; do
         if waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
-            # Wait briefly for Android package manager to come online
-            if waydroid shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx "1"; then
+            # waydroid app list runs without sudo and succeeds as soon as Android PackageManager is up
+            if waydroid app list >/dev/null 2>&1; then
                 echo "Android system ready (${waited}s)."
                 break
             fi
         fi
-        sleep 3
-        waited=$((waited + 3))
-        if [ $((waited % 9)) -eq 0 ]; then
+        sleep 2
+        waited=$((waited + 2))
+        if [ $((waited % 10)) -eq 0 ]; then
             echo "  Still booting Android container... (${waited}s)"
         fi
     done
@@ -222,7 +222,7 @@ case "$ACTION" in
         # If session is running but wedged/unresponsive (e.g. after resize in multi_windows),
         # automatically reset container + session so the app always reopens cleanly.
         if waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
-            if ! timeout 4 waydroid shell true >/dev/null 2>&1; then
+            if ! timeout 4 waydroid app list >/dev/null 2>&1; then
                 waydroid session stop >/dev/null 2>&1 || true
                 sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh waydroid-restart >/dev/null 2>&1 || true
             fi
