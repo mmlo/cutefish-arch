@@ -5,6 +5,10 @@ set -euo pipefail
 KEY="${1:-}"
 ARG2="${2:-}"
 ARG3="${3:-}"
+ARG4="${4:-}"
+ARG5="${5:-}"
+ARG6="${6:-}"
+EXTRAS="/usr/local/lib/cutefish-extras"
 AUR="$HOME/aur"
 mkdir -p "$AUR"
 
@@ -240,6 +244,41 @@ EOF
     tools-steam)              pacman_install steam ;;
     tools-steam-remove)       pacman_remove steam ;;
 
+    # ─────────────── Compatibility (Android & Windows) ───────────────
+
+    compat-waydroid)
+        pacman_install waydroid python-pyclip wl-clipboard
+        sudo -n "$EXTRAS/pacman-wrapper.sh" waydroid-setup
+        echo "Waydroid installed and initialized! You can now install Android apps below."
+        ;;
+    compat-waydroid-remove)
+        waydroid session stop 2>/dev/null || true
+        sudo -n "$EXTRAS/pacman-wrapper.sh" waydroid-remove
+        rm -f "$HOME/.local/share/applications"/waydroid.*.desktop 2>/dev/null || true
+        rm -rf "$HOME/.local/share/cutefish-android" "$HOME/.local/share/waydroid" 2>/dev/null || true
+        update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+        ;;
+
+    compat-wine)
+        pacman_install wine winetricks cabextract
+        WINEPREFIX="$HOME/.local/share/cutefish-windows/prefix" WINEDEBUG=-all wineboot --init >/dev/null 2>&1 || true
+        WINEPREFIX="$HOME/.local/share/cutefish-windows/prefix" wineserver -w >/dev/null 2>&1 || true
+        echo "Wine & Winetricks installed! You can now install Windows apps below."
+        ;;
+    compat-wine-remove)
+        pacman_remove winetricks
+        pacman_remove wine
+        rm -f "$HOME/.local/share/applications"/cutefish-win-*.desktop 2>/dev/null || true
+        rm -rf "$HOME/.local/share/cutefish-windows" 2>/dev/null || true
+        update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+        ;;
+
+    compat-bottles)           aur_install bottles ;;
+    compat-bottles-remove)    pacman_remove bottles ;;
+
+    compat-winboat)           aur_install winboat-bin ;;
+    compat-winboat-remove)    pacman_remove winboat-bin ;;
+
     # ─────────────── Declarative & Update Actions ───────────────
 
     check-updates)
@@ -263,6 +302,12 @@ if p.stdout.strip():
             print(f"npm\t{name}\t{cur}\t{lat}")
 PY
         fi
+        if [ -x "$EXTRAS/waydroid-helper.sh" ]; then
+            "$EXTRAS/waydroid-helper.sh" check-updates 2>/dev/null || true
+        fi
+        if [ -x "$EXTRAS/wine-helper.sh" ]; then
+            "$EXTRAS/wine-helper.sh" check-updates 2>/dev/null || true
+        fi
         exit 0
         ;;
 
@@ -284,6 +329,22 @@ PY
                 fi
             done
         fi
+        if [ -x "$EXTRAS/waydroid-helper.sh" ]; then
+            while IFS=$'\t' read -r _src pkg _old _new; do
+                [ -n "$pkg" ] || continue
+                echo ""
+                echo "==> Updating Android app: $pkg..."
+                "$EXTRAS/waydroid-helper.sh" update "$pkg" || true
+            done < <("$EXTRAS/waydroid-helper.sh" check-updates 2>/dev/null || true)
+        fi
+        if [ -x "$EXTRAS/wine-helper.sh" ]; then
+            while IFS=$'\t' read -r _src app _old _new; do
+                [ -n "$app" ] || continue
+                echo ""
+                echo "==> Updating Windows app: $app..."
+                "$EXTRAS/wine-helper.sh" update "$app" || true
+            done < <("$EXTRAS/wine-helper.sh" check-updates 2>/dev/null || true)
+        fi
         ;;
 
     update-aur)
@@ -296,13 +357,25 @@ PY
         sudo -n /usr/bin/npm install -g --allow-scripts="$ARG2" "$ARG2@latest"
         ;;
 
+    update-android)
+        valid_pkg_name "$ARG2" || { echo "Invalid Android package: $ARG2" >&2; exit 1; }
+        "$EXTRAS/waydroid-helper.sh" update "$ARG2"
+        ;;
+
+    update-windows)
+        valid_pkg_name "$ARG2" || { echo "Invalid Windows app: $ARG2" >&2; exit 1; }
+        "$EXTRAS/wine-helper.sh" update "$ARG2"
+        ;;
+
     install-pkg)
         valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
         case "$ARG2" in
-            pacman) pacman_install "$ARG3" ;;
-            aur)    aur_install "$ARG3" ;;
-            npm)    npm_install "$ARG3" ;;
-            *)      echo "Unsupported source: $ARG2" >&2; exit 1 ;;
+            pacman)  pacman_install "$ARG3" ;;
+            aur)     aur_install "$ARG3" ;;
+            npm)     npm_install "$ARG3" ;;
+            android) "$EXTRAS/waydroid-helper.sh" install "$ARG3" "$ARG4" "$ARG5" "$ARG6" ;;
+            windows) "$EXTRAS/wine-helper.sh" install "$ARG3" ;;
+            *)       echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac
         ;;
 
@@ -311,6 +384,8 @@ PY
         case "$ARG2" in
             pacman|aur) pacman_remove "$ARG3" ;;
             npm)        npm_remove "$ARG3" ;;
+            android)    "$EXTRAS/waydroid-helper.sh" remove "$ARG3" ;;
+            windows)    "$EXTRAS/wine-helper.sh" remove "$ARG3" ;;
             *)          echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac
         ;;

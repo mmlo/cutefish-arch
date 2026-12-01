@@ -32,6 +32,103 @@ new_svc = 'ConditionPathExists=|/run/archiso/bootmnt\nConditionPathExists=|/run/
 assert old_svc in s, "cutefish-installer.service.in anchor not found"
 p.write_text(s.replace(old_svc, new_svc, 1))
 
+# 1d. WelcomePage: badge discreto "Arch Linux Edition" / "Versão Arch Linux" centralizado abaixo do subtítulo
+p = Path('src/pages.h')
+s = p.read_text()
+old_wh = '''class WelcomePage : public Page
+{
+public:
+    WelcomePage();
+};'''
+new_wh = '''class WelcomePage : public Page
+{
+public:
+    WelcomePage();
+
+    double contentHeight() const override;
+
+protected:
+    void layoutContent() override;
+
+private:
+    cutefish::ui::View* m_editionBadge = nullptr;
+};'''
+assert old_wh in s, "pages.h WelcomePage anchor not found"
+p.write_text(s.replace(old_wh, new_wh, 1))
+
+p = Path('src/pages.cpp')
+s = p.read_text()
+old_wc = '''WelcomePage::WelcomePage()
+    : Page(Kind::Hero)
+{
+    setIcon(std::make_unique<Picture>(dataPath("logo.svg")), kLogoWidth, kLogoHeight);
+    setTitle(tr("Welcome to Cutefish"));
+    setSubtitle(tr("Try Cutefish without changing your computer, or install it now."));
+}'''
+new_wc = '''class EditionPill : public View
+{
+public:
+    explicit EditionPill(std::string text)
+    {
+        m_label = addLabel(this, std::move(text), 13, 500);
+        m_label->setColor(Color::rgb(0x1793D1));
+    }
+
+    double preferredWidth() const { return std::ceil(m_label->sizeHint().width) + 28; }
+    static constexpr double kHeight = 28;
+
+protected:
+    void layout() override
+    {
+        const RectF r = localRect();
+        const SizeF sz = m_label->sizeHint();
+        m_label->setGeometry({rounding::centeredStart(r.width, sz.width),
+                              rounding::centeredStart(r.height, sz.height), sz.width, sz.height});
+    }
+
+    void paint(Painter& painter) override
+    {
+        const Color archBlue = Color::rgb(0x1793D1);
+        const double alpha = Theme::current().darkMode ? 0.22 : 0.11;
+        painter.fillRoundedRect(localRect(), kHeight / 2.0, archBlue.withAlpha(alpha));
+    }
+
+private:
+    Label* m_label = nullptr;
+};
+
+WelcomePage::WelcomePage()
+    : Page(Kind::Hero)
+{
+    setIcon(std::make_unique<Picture>(dataPath("logo.svg")), kLogoWidth, kLogoHeight);
+    setTitle(tr("Welcome to Cutefish"));
+    setSubtitle(tr("Try Cutefish without changing your computer, or install it now."));
+    m_editionBadge = content()->addChild<EditionPill>(std::string("▲  ") + tr("Arch Linux Edition"));
+}
+
+double WelcomePage::contentHeight() const
+{
+    return EditionPill::kHeight;
+}
+
+void WelcomePage::layoutContent()
+{
+    if (!m_editionBadge)
+        return;
+    auto* pill = static_cast<EditionPill*>(m_editionBadge);
+    const RectF bounds = content()->localRect();
+    const double w = std::min(bounds.width, pill->preferredWidth());
+    pill->setGeometry({rounding::centeredStart(bounds.width, w), 0, w, EditionPill::kHeight});
+}'''
+assert old_wc in s, "pages.cpp WelcomePage anchor not found"
+p.write_text(s.replace(old_wc, new_wc, 1))
+
+# 1e. po/pt_BR.po: traduzir "Arch Linux Edition" -> "Versão Arch Linux"
+po = Path('po/pt_BR.po')
+po_s = po.read_text()
+if 'msgid "Arch Linux Edition"' not in po_s:
+    po.write_text(po_s.rstrip() + '\n\n#: src/pages.cpp\nmsgid "Arch Linux Edition"\nmsgstr "Versão Arch Linux"\n')
+
 # 2. daemon/installjob.h: caminhos padrão do Archiso
 p = Path('daemon/installjob.h')
 s = p.read_text()

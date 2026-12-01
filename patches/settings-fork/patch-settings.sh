@@ -107,6 +107,8 @@ translations = [
     ("Cancelling…", "Cancelando…"),
     ("Confirm Uninstall", "Confirmar desinstalação"),
     ("Are you sure you want to uninstall", "Tem certeza de que deseja desinstalar"),
+    ("Install the required runtime above before installing apps in this category.",
+     "Instale o componente necessário acima antes de instalar apps desta categoria."),
 ]
 
 added = []

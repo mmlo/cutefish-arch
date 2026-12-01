@@ -50,6 +50,34 @@ case "$ACTION" in
         /usr/bin/systemctl enable --now docker.service
         /usr/bin/usermod -aG docker "$local_user"
         ;;
+    waydroid-setup)
+        # Initialize Waydroid with official VANILLA LineageOS image (no Play Protect nag;
+        # users can install Aurora Store + F-Droid + official APKs right from App Center).
+        if [ ! -f /var/lib/waydroid/waydroid.cfg ]; then
+            echo "Initializing Waydroid Android image (this downloads ~1 GB once)..."
+            /usr/bin/waydroid init -s VANILLA -f
+        fi
+        /usr/bin/systemctl enable --now waydroid-container.service
+        ;;
+    waydroid-start)
+        /usr/bin/systemctl start waydroid-container.service
+        ;;
+    waydroid-uninstall)
+        pkg="${1:-}"
+        if [[ ! "$pkg" =~ ^[a-zA-Z0-9._]+$ ]]; then
+            echo "ERROR: Invalid Android package '$pkg'" >&2
+            exit 1
+        fi
+        /usr/bin/waydroid shell pm uninstall "$pkg"
+        ;;
+    waydroid-remove)
+        /usr/bin/systemctl stop waydroid-container.service 2>/dev/null || true
+        /usr/bin/systemctl disable waydroid-container.service 2>/dev/null || true
+        if /usr/bin/pacman -Qi waydroid >/dev/null 2>&1; then
+            /usr/bin/pacman -Rns --noconfirm waydroid
+        fi
+        /usr/bin/rm -rf /var/lib/waydroid /etc/waydroid-extra
+        ;;
     query)
         exec /usr/bin/pacman -Q "$@"
         ;;
