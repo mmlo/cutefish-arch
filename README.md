@@ -1,42 +1,43 @@
-# Cutefish OS (Arch Linux)
+# Cutefish OS (Arch Linux) — Beta 1
 
-Versão do **Cutefish Desktop Environment** rodando sobre **Arch Linux**, mantendo fidelidade total ao visual, stack nativa e experiência da distribuição oficial do Cutefish, com adições voltadas para produtividade e facilidade de uso.
+Versão do **Cutefish Desktop Environment** rodando sobre **Arch Linux**, mantendo fidelidade total ao visual, stack nativa e experiência oficial do Cutefish, somada a uma loja de aplicativos independente com suporte a Arch Linux, AUR, Android e Windows.
 
 ## Arquitetura de Repositórios
 
-Apenas os 3 componentes modificados possuem forks próprios (branch padrão `arch`, mantendo `main` sincronizada com o upstream `cutefishos/*`). Todos os demais ~19 repositórios são compilados diretamente do upstream `cutefishos`.
+O `cutefish-settings` e todos os demais ~20 componentes oficiais são compilados **diretamente do upstream [`cutefishos/*`](https://github.com/cutefishos)**, sem patches. Apenas os módulos abaixo são mantidos para a edição Arch Linux:
 
 | Repositório | Função |
 |---|---|
-| [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) | Build da ISO (`archiso`), catálogo remoto do App Center (`catalog/apps.json`), wrappers/sudoers e scripts de automação |
-| [`mmlo/cutefish-settings`](https://github.com/mmlo/cutefish-settings) | Fork de `cutefishos/settings` — **App Center** (catálogo remoto, aba **Atualizações**, Pacman/AUR, EN/PT-BR) + atalhos editáveis em *Configurações → Atalhos* |
+| [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) | Build da ISO (`archiso`), catálogo remoto (`catalog/apps.json`), wrappers endurecidos e scripts de automação |
+| [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter) | Aplicativo independente **Central de Aplicativos** em C++20/`CutefishToolkit` (Pacman, AUR, npm, Android/Waydroid, Windows/Wine, EN/PT-BR) |
 | [`mmlo/cutefish-compositor`](https://github.com/mmlo/cutefish-compositor) | Fork de `cutefishos/cutefish-compositor` — 4 atalhos padrão (`Win+Shift+Enter`, `Ctrl+Shift+F`, `Win+Shift+/`, `Win+Enter`) com navegador padrão dinâmico |
-| [`mmlo/cutefish-installer`](https://github.com/mmlo/cutefish-installer) | Fork de `cutefishos/cutefish-installer` — suporte ao Arch Linux (`airootfs.sfs`, `/etc/locale.conf`, grupo `wheel`, `mkinitcpio -P`, `grub-install`/`grub-mkconfig`) |
+| [`mmlo/cutefish-installer`](https://github.com/mmlo/cutefish-installer) | Fork de `cutefishos/cutefish-installer` — suporte completo ao Arch Linux (`airootfs.sfs`, `/etc/locale.conf`, grupo `wheel`, `pacman-key`, `mkinitcpio -P`, GRUB UEFI/BIOS) |
 
 ## Diferenciais desta versão
 
-- **Base Arch Linux** com suporte nativo a `pacman`, `yay` (AUR) e `pacman-contrib` (`checkupdates`)
-- **Stack oficial do Cutefish:** `cutefish-dm` (login nativo), Plymouth `cutefish-logo`, tema oficial do GRUB (`800x600`, `timeout=1` oculto), fontes oficiais (Inter OTF + Noto Mono) e menu global no Firefox
-- **App Center integrado às Configurações (EN / PT-BR):**
-  - **Catálogo remoto (*cache-first*):** carrega instantaneamente do cache local e sincroniza em background a partir de [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
-  - **Aba Atualizações:** checa updates oficiais (`checkupdates`), AUR (`yay -Qua`) e CLIs npm (`npm outdated -g`), exibe contador na aba, destaca apps curados com update disponível e oferece **Atualizar tudo** (com `pacman -Syu` completo)
-  - **Instalados / Pacman / AUR:** busca virtualizada com proteção contra remoção de pacotes essenciais do sistema
-- **Atalhos padrão (editáveis em *Configurações → Atalhos → Geral*):**
-  - `Win + Shift + Enter` — Abrir navegador padrão
-  - `Ctrl + Shift + F` — Abrir gerenciador de arquivos
-  - `Win + Shift + /` — Abrir 1Password
-  - `Win + Enter` — Abrir terminal
+- **Base Arch Linux** com `[multilib]` habilitado, `pacman`, `yay` (AUR) e `pacman-contrib` (`checkupdates`)
+- **Stack oficial do Cutefish:** `cutefish-dm` (login nativo), Plymouth `cutefish-logo` com selo *"▲ Arch Linux Edition"*, tema oficial do GRUB, fontes oficiais (Inter OTF + Noto Mono) e `cutefish-settings` 100% original do upstream
+- **Central de Aplicativos independente (`cutefish-appcenter`, EN / PT-BR):**
+  - **Catálogo remoto (*cache-first*):** carrega instantaneamente do cache local (~12 ms) e sincroniza em background a partir de [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
+  - **Compatibilidade Android (Waydroid) & Windows (Wine 11 WoW64):** instalação sob demanda, duplo clique nativo em arquivos `.apk` (via interface gráfica do App Center) e `.exe`/`.msi` (ativados apenas quando Waydroid/Wine estiver instalado)
+  - **Aba Atualizações:** verifica updates oficiais (`checkupdates`), AUR (`yay -Qua`), CLIs npm, Android e Windows, com atualização individual ou **Atualizar tudo**
+  - **Aba Instalados unificada:** filtros dinâmicos (`Todos | Android | Windows | Pacotes`) permitindo desinstalar inclusive `.apk` e `.exe` instalados fora do catálogo
+  - **Busca AUR direta via `rpc/v5`:** suporte a IPv6/Happy Eyeballs e fallback automático via `git clone` + `makepkg` caso o IPv4 sofra rate limit (HTTP 429)
+  - **Segurança:** privilégios isolados via `pacman-wrapper.sh` (sem `cp`/`rm`/`tar`/`npm`/`bash` abertos no `sudoers`)
 
-## Atualizando o catálogo de apps remotamente
+## Notas da Beta 1
 
-Basta editar `catalog/apps.json` neste repositório. Apps declarativos (`"source": "pacman" | "aur" | "npm"` + `"package"`) são detectados, baixados com ícone e instalados automaticamente pelo App Center sem recompilar nada.
+- **Hardware suportado out-of-the-box:** GPUs Intel e AMD (Mesa + Vulkan + VA-API), Wi-Fi (`NetworkManager` + `linux-firmware`), Bluetooth (`bluez`), áudio (`PipeWire` + `WirePlumber`), microcode Intel/AMD.
+- **GPUs NVIDIA:** iniciam com driver livre `nouveau` na sessão Live; após instalar no disco, recomenda-se instalar `nvidia-open` (ou `nvidia`) pela aba **Pacman** da Central de Aplicativos.
+- **Impressoras (CUPS):** não pré-instalado na ISO Beta 1; pode ser instalado sob demanda (`cups`) pela Central de Aplicativos.
+- **Apps Android (Waydroid):** utiliza o kernel padrão do Arch Linux (que já inclui `binder` nativo) e imagem LineageOS Vanilla; apps que exigem Google Play Services podem ser instalados via Aurora Store / F-Droid diretamente pela Central.
 
 ## Build & Teste da ISO
 
 ```bash
 # Dentro da VM Arch de build:
-bash ~/build-iso.sh
+bash ~/build-iso-in-vm.sh
 
 # No host (testar a ISO em VM limpa com disco virtual de 40 GB):
-bash scripts/test-iso.sh
+bash vm-arch/test-iso.sh
 ```

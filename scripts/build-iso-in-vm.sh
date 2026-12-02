@@ -366,12 +366,23 @@ SUDOERS
 fi
 sudo visudo -c -f "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
 
-# Default Dock pins for new users & live session (includes standalone Cutefish App Center + Firefox)
-sudo install -d "$AIROOTFS/etc/skel/.config/cutefishos"
-sudo tee "$AIROOTFS/etc/skel/.config/cutefishos/shell.conf" >/dev/null <<'SHELLCONF'
+# Default Dock pins for new users & live session (cutefishConfig("shell") -> ~/.config/cutefish/shell.conf)
+sudo install -d "$AIROOTFS/etc/skel/.config/cutefish"
+sudo tee "$AIROOTFS/etc/skel/.config/cutefish/shell.conf" >/dev/null <<'SHELLCONF'
 [Dock]
 Pinned=cutefish-filemanager, cutefish-terminal, firefox, cutefish-appcenter, cutefish-settings, cutefish-calculator, cutefish-screenshot, cutefish-videoplayer
 SHELLCONF
+
+# Healthy global default Arch mirrorlist for installed systems
+sudo install -d "$AIROOTFS/etc/pacman.d"
+sudo tee "$AIROOTFS/etc/pacman.d/mirrorlist" >/dev/null <<'MIRRORLIST'
+# Cutefish OS (Arch Linux) — default global mirrors
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://mirror.osbeck.com/archlinux/$repo/os/$arch
+Server = https://archlinux.c3sl.ufpr.br/$repo/os/$arch
+Server = https://fastly.mirror.pkgbuild.com/$repo/os/$arch
+MIRRORLIST
 
 # Oculta utilitários técnicos do Arch/releng e dependências (mpv, stoken, v4l-utils, CLI)
 # que não devem poluir o menu de aplicativos do Cutefish
@@ -486,9 +497,9 @@ fi
 passwd -d "$LIVE_USER" 2>/dev/null || true
 usermod -U "$LIVE_USER" 2>/dev/null || true
 
-install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop" "$LIVE_HOME/.config/cutefishos"
-if [ ! -f "$LIVE_HOME/.config/cutefishos/shell.conf" ] && [ -f /etc/skel/.config/cutefishos/shell.conf ]; then
-    install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.config/cutefishos/shell.conf "$LIVE_HOME/.config/cutefishos/shell.conf"
+install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop" "$LIVE_HOME/.config/cutefish"
+if [ ! -f "$LIVE_HOME/.config/cutefish/shell.conf" ] && [ -f /etc/skel/.config/cutefish/shell.conf ]; then
+    install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.config/cutefish/shell.conf "$LIVE_HOME/.config/cutefish/shell.conf"
 fi
 # Avoid zsh-newuser-install wizard on first terminal launch (grml-zsh-config provides /etc/skel/.zshrc)
 if [ ! -f "$LIVE_HOME/.zshrc" ]; then
