@@ -497,7 +497,9 @@ fi
 passwd -d "$LIVE_USER" 2>/dev/null || true
 usermod -U "$LIVE_USER" 2>/dev/null || true
 
-install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop" "$LIVE_HOME/.config/cutefish"
+install -d -o "$LIVE_USER" -g "$LIVE_USER" \
+    "$LIVE_HOME" "$LIVE_HOME/Desktop" "$LIVE_HOME/.config" "$LIVE_HOME/.config/cutefish" \
+    "$LIVE_HOME/.cache" "$LIVE_HOME/.local" "$LIVE_HOME/.local/share"
 if [ ! -f "$LIVE_HOME/.config/cutefish/shell.conf" ] && [ -f /etc/skel/.config/cutefish/shell.conf ]; then
     install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.config/cutefish/shell.conf "$LIVE_HOME/.config/cutefish/shell.conf"
 fi
@@ -507,7 +509,6 @@ if [ ! -f "$LIVE_HOME/.zshrc" ]; then
         install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.zshrc "$LIVE_HOME/.zshrc"
     else
         printf '# Cutefish OS default zshrc\nautoload -Uz compinit && compinit\n' > "$LIVE_HOME/.zshrc"
-        chown "$LIVE_USER:$LIVE_USER" "$LIVE_HOME/.zshrc"
     fi
 fi
 install -d -o cutefish-greeter -g cutefish-greeter /var/lib/cutefish-greeter 2>/dev/null || true
@@ -516,9 +517,10 @@ fc-cache -f 2>/dev/null || true
 
 if [ -f /usr/share/applications/cutefish-installer.desktop ]; then
     cp /usr/share/applications/cutefish-installer.desktop "$LIVE_HOME/Desktop/cutefish-installer.desktop"
-    chown "$LIVE_USER:$LIVE_USER" "$LIVE_HOME/Desktop/cutefish-installer.desktop"
     chmod +x "$LIVE_HOME/Desktop/cutefish-installer.desktop"
 fi
+# Ensure no intermediate directory (such as ~/.config) is left owned by root
+chown -R "$LIVE_USER:$LIVE_USER" "$LIVE_HOME"
 SETUP
 sudo chmod 755 "$AIROOTFS/usr/local/bin/cutefish-live-setup"
 
