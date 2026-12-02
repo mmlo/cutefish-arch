@@ -134,27 +134,15 @@ pacman_remove() {
 # OpenCode) não funcionam sem eles. Reinstala para garantir o script.
 npm_install() {
     local pkg="$1"
-    sudo -n /usr/bin/npm uninstall -g "$pkg" >/dev/null 2>&1 || true
-    sudo -n /usr/bin/npm install -g --allow-scripts="$pkg" "$pkg"
+    sudo -n "$EXTRAS/pacman-wrapper.sh" npm-install "$pkg"
 }
 
 npm_remove() {
     local pkg="$1"
     if npm ls -g "$pkg" >/dev/null 2>&1; then
-        sudo -n /usr/bin/npm uninstall -g "$pkg"
+        sudo -n "$EXTRAS/pacman-wrapper.sh" npm-remove "$pkg"
     else
         echo "Not installed: $pkg"
-    fi
-}
-
-# Usa o ícone do catálogo quando disponível; senão baixa da fonte oficial.
-copy_icon() {
-    local catalog="$1" dest="$2" url="$3"
-    if [ -f "/usr/share/cutefish-settings/appcenter/icons/$catalog" ]; then
-        sudo -n /usr/bin/cp "/usr/share/cutefish-settings/appcenter/icons/$catalog" "$dest"
-    else
-        curl -fsSL -o "/tmp/$catalog" "$url"
-        sudo -n /usr/bin/cp "/tmp/$catalog" "$dest"
     fi
 }
 
@@ -208,16 +196,10 @@ case "$KEY" in
     ai-codex-cli-remove)      npm_remove @openai/codex ;;
 
     ai-codex-gui)
-        sudo -n /usr/bin/rm -f /usr/share/applications/codex.desktop /usr/share/pixmaps/codex.png
-        curl --proto '=https' --tlsv1.2 -fL -o /tmp/install-codex-arch.sh \
-            https://persistent.oaistatic.com/codex-app-prod/linux/install-arch.sh
-        for i in $(seq 1 60); do echo y; done > /tmp/codex-yes.txt
-        sudo -n /usr/bin/bash /tmp/install-codex-arch.sh < /tmp/codex-yes.txt
-        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        sudo -n "$EXTRAS/pacman-wrapper.sh" install-codex-gui
         ;;
     ai-codex-gui-remove)
-        pacman_remove chatgpt-bin
-        sudo -n /usr/bin/rm -f /usr/share/applications/codex.desktop /usr/share/pixmaps/codex.png
+        sudo -n "$EXTRAS/pacman-wrapper.sh" remove-codex-gui
         ;;
 
     ai-agy)
@@ -229,70 +211,24 @@ case "$KEY" in
 
     ai-antigravity)
         URL='https://storage.googleapis.com/antigravity-public/antigravity-hub/2.36.0-5596661662220288/linux-x64/Antigravity.tar.gz'
-        curl -fsSL -o /tmp/Antigravity.tar.gz "$URL"
-        sudo -n /usr/bin/rm -rf /opt/antigravity
-        sudo -n /usr/bin/mkdir -p /opt/antigravity
-        sudo -n /usr/bin/tar -xzf /tmp/Antigravity.tar.gz -C /opt/antigravity --strip-components=1
-        sudo -n /usr/bin/ln -sf /opt/antigravity/antigravity /usr/bin/antigravity
-        copy_icon google-antigravity.png /usr/share/pixmaps/antigravity-logo.png \
-            'https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png'
-        sudo -n /usr/bin/mkdir -p /usr/share/icons/hicolor/512x512/apps
-        sudo -n /usr/bin/cp /usr/share/pixmaps/antigravity-logo.png \
-            /usr/share/icons/hicolor/512x512/apps/antigravity.png
-        cat > /tmp/antigravity.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=Antigravity
-Comment=Google Antigravity
-Exec=/usr/bin/antigravity --ozone-platform=wayland
-Icon=/usr/share/pixmaps/antigravity-logo.png
-Categories=Development;IDE;
-EOF
-        sudo -n /usr/bin/cp /tmp/antigravity.desktop /usr/share/applications/antigravity.desktop
-        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        TMP_TGZ=$(mktemp /tmp/Antigravity-XXXXXX.tar.gz)
+        trap 'rm -f "$TMP_TGZ"' EXIT
+        curl -fsSL -o "$TMP_TGZ" "$URL"
+        sudo -n "$EXTRAS/pacman-wrapper.sh" install-antigravity "$TMP_TGZ"
         ;;
     ai-antigravity-remove)
-        sudo -n /usr/bin/rm -rf /opt/antigravity /usr/bin/antigravity \
-            /usr/share/applications/antigravity.desktop /usr/share/pixmaps/antigravity.png \
-            /usr/share/pixmaps/antigravity-logo.png \
-            /usr/share/icons/hicolor/512x512/apps/antigravity.png
+        sudo -n "$EXTRAS/pacman-wrapper.sh" remove-antigravity
         ;;
 
     ai-antigravity-ide)
         URL='https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.9.0-4671306730438656/linux-x64/Antigravity%20IDE.tar.gz'
-        curl -fsSL -o /tmp/Antigravity-IDE.tar.gz "$URL"
-        sudo -n /usr/bin/rm -rf /opt/antigravity-ide
-        sudo -n /usr/bin/mkdir -p /opt/antigravity-ide
-        sudo -n /usr/bin/tar -xzf /tmp/Antigravity-IDE.tar.gz -C /opt/antigravity-ide --strip-components=1
-        rm -f /tmp/Antigravity-IDE.tar.gz
-        BIN=""
-        for cand in /opt/antigravity-ide/antigravity /opt/antigravity-ide/antigravity-ide /opt/antigravity-ide/bin/antigravity; do
-            if [ -x "$cand" ]; then BIN="$cand"; break; fi
-        done
-        if [ -z "$BIN" ]; then
-            BIN=$(find /opt/antigravity-ide -maxdepth 2 -type f -executable | head -1)
-        fi
-        [ -n "$BIN" ] || { echo "Executable not found in /opt/antigravity-ide" >&2; exit 1; }
-        sudo -n /usr/bin/ln -sf "$BIN" /usr/bin/antigravity-ide
-        copy_icon google-antigravity.png /usr/share/pixmaps/antigravity-ide-logo.png \
-            'https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png'
-        cat > /tmp/antigravity-ide.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=Antigravity IDE
-Comment=Google Antigravity IDE
-Exec=/usr/bin/antigravity-ide --ozone-platform=wayland %F
-Icon=/usr/share/pixmaps/antigravity-ide-logo.png
-Categories=Development;IDE;
-StartupNotify=true
-EOF
-        sudo -n /usr/bin/cp /tmp/antigravity-ide.desktop /usr/share/applications/antigravity-ide.desktop
-        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        TMP_TGZ=$(mktemp /tmp/Antigravity-IDE-XXXXXX.tar.gz)
+        trap 'rm -f "$TMP_TGZ"' EXIT
+        curl -fsSL -o "$TMP_TGZ" "$URL"
+        sudo -n "$EXTRAS/pacman-wrapper.sh" install-antigravity-ide "$TMP_TGZ"
         ;;
     ai-antigravity-ide-remove)
-        sudo -n /usr/bin/rm -rf /opt/antigravity-ide /usr/bin/antigravity-ide \
-            /usr/share/applications/antigravity-ide.desktop /usr/share/pixmaps/antigravity-ide-logo.png
-        sudo -n /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+        sudo -n "$EXTRAS/pacman-wrapper.sh" remove-antigravity-ide
         ;;
 
     # ─────────────── Tools ───────────────
@@ -501,7 +437,7 @@ PY
             for pkg in @anthropic-ai/claude-code opencode-ai @openai/codex; do
                 if npm ls -g --depth=0 "$pkg" >/dev/null 2>&1; then
                     echo "  -> Updating $pkg..."
-                    sudo -n /usr/bin/npm install -g --allow-scripts="$pkg" "$pkg@latest"
+                    sudo -n "$EXTRAS/pacman-wrapper.sh" npm-install "$pkg@latest"
                 fi
             done
         fi
@@ -530,7 +466,7 @@ PY
 
     update-npm)
         valid_pkg_name "$ARG2" || { echo "Invalid package name: $ARG2" >&2; exit 1; }
-        sudo -n /usr/bin/npm install -g --allow-scripts="$ARG2" "$ARG2@latest"
+        sudo -n "$EXTRAS/pacman-wrapper.sh" npm-install "$ARG2@latest"
         ;;
 
     update-android)

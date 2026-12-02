@@ -1,11 +1,4 @@
-# CuteFish App Center — operações de pacote sem TTY para membros de %wheel
+# Cutefish App Center — hardened privilege boundary for %wheel
+# Only the validated wrapper script and pacman (for yay/makepkg AUR builds) are permitted.
 %wheel ALL=(root) NOPASSWD: /usr/local/lib/cutefish-extras/pacman-wrapper.sh
 %wheel ALL=(root) NOPASSWD: /usr/bin/pacman
-%wheel ALL=(root) NOPASSWD: /usr/bin/npm
-%wheel ALL=(root) NOPASSWD: /usr/bin/bash /tmp/install-codex-arch.sh
-%wheel ALL=(root) NOPASSWD: /usr/bin/cp
-%wheel ALL=(root) NOPASSWD: /usr/bin/rm
-%wheel ALL=(root) NOPASSWD: /usr/bin/mkdir
-%wheel ALL=(root) NOPASSWD: /usr/bin/tar
-%wheel ALL=(root) NOPASSWD: /usr/bin/ln
-%wheel ALL=(root) NOPASSWD: /usr/bin/update-desktop-database

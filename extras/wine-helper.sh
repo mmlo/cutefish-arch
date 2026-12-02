@@ -12,7 +12,7 @@ export WINEDEBUG=-all
 STATE_DIR="$HOME/.local/share/cutefish-windows"
 STATE_FILE="$STATE_DIR/installed.json"
 APP_DIR="$HOME/.local/share/applications"
-ICON_DIR_SYS="/usr/share/cutefish-settings/appcenter/icons"
+ICON_DIR_SYS="/usr/share/cutefish-appcenter/icons"
 ICON_DIR_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cutefish/appcenter/icons"
 mkdir -p "$STATE_DIR" "$APP_DIR"
 

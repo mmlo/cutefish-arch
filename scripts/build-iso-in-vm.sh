@@ -188,6 +188,11 @@ comm -12 \
     <(pacman -Ssq | sort -u) \
     >> "$PROFILE/packages.x86_64" || true
 
+# Remove unnecessary server/rescue tools inherited from archiso releng (~300-400 MB smaller ISO)
+grep -vxE 'clonezilla|cloud-init|brltty|espeakup|irssi|lynx|lftp|darkhttpd|fsarchiver|ddrescue|gpart|partclone|testdisk|ndisc6|openconnect|vpnc|rxvt-unicode-terminfo|foot-terminfo' \
+    "$PROFILE/packages.x86_64" > "$PROFILE/packages.x86_64.slim"
+mv "$PROFILE/packages.x86_64.slim" "$PROFILE/packages.x86_64"
+
 # Deduplicate packages.x86_64 while preserving comments/order
 awk '/^[[:space:]]*(#|$)/ { print; next } !seen[$0]++ { print }' \
     "$PROFILE/packages.x86_64" > "$PROFILE/packages.x86_64.tmp"
@@ -353,26 +358,25 @@ if sudo test -f /etc/sudoers.d/cutefish-appcenter; then
     sudo install -m 440 /etc/sudoers.d/cutefish-appcenter "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
 else
     sudo tee "$AIROOTFS/etc/sudoers.d/cutefish-appcenter" >/dev/null <<'SUDOERS'
-# CuteFish App Center — operações de pacote sem TTY para membros de %wheel
+# Cutefish App Center — hardened privilege boundary for %wheel
 %wheel ALL=(root) NOPASSWD: /usr/local/lib/cutefish-extras/pacman-wrapper.sh
 %wheel ALL=(root) NOPASSWD: /usr/bin/pacman
-%wheel ALL=(root) NOPASSWD: /usr/bin/npm
-%wheel ALL=(root) NOPASSWD: /usr/bin/bash /tmp/install-codex-arch.sh
-%wheel ALL=(root) NOPASSWD: /usr/bin/cp
-%wheel ALL=(root) NOPASSWD: /usr/bin/rm
-%wheel ALL=(root) NOPASSWD: /usr/bin/mkdir
-%wheel ALL=(root) NOPASSWD: /usr/bin/tar
-%wheel ALL=(root) NOPASSWD: /usr/bin/ln
-%wheel ALL=(root) NOPASSWD: /usr/bin/update-desktop-database
 SUDOERS
     sudo chmod 0440 "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
 fi
 sudo visudo -c -f "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
 
+# Default Dock pins for new users & live session (includes standalone Cutefish App Center + Firefox)
+sudo install -d "$AIROOTFS/etc/skel/.config/cutefishos"
+sudo tee "$AIROOTFS/etc/skel/.config/cutefishos/shell.conf" >/dev/null <<'SHELLCONF'
+[Dock]
+Pinned=cutefish-filemanager, cutefish-terminal, firefox, cutefish-appcenter, cutefish-settings, cutefish-calculator, cutefish-screenshot, cutefish-videoplayer
+SHELLCONF
+
 # Oculta utilitários técnicos do Arch/releng e dependências (mpv, stoken, v4l-utils, CLI)
 # que não devem poluir o menu de aplicativos do Cutefish
 sudo install -d "$AIROOTFS/usr/local/share/applications"
-for hidden in qv4l2.desktop qvidcap.desktop mpv.desktop stoken-gui.desktop stoken-gui-small.desktop lftp.desktop vim.desktop; do
+for hidden in qv4l2.desktop qvidcap.desktop mpv.desktop stoken-gui.desktop stoken-gui-small.desktop lftp.desktop vim.desktop cutefish-debinstaller.desktop; do
     sudo tee "$AIROOTFS/usr/local/share/applications/$hidden" >/dev/null <<'HIDE'
 [Desktop Entry]
 Type=Application
@@ -482,7 +486,10 @@ fi
 passwd -d "$LIVE_USER" 2>/dev/null || true
 usermod -U "$LIVE_USER" 2>/dev/null || true
 
-install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop"
+install -d -o "$LIVE_USER" -g "$LIVE_USER" "$LIVE_HOME" "$LIVE_HOME/Desktop" "$LIVE_HOME/.config/cutefishos"
+if [ ! -f "$LIVE_HOME/.config/cutefishos/shell.conf" ] && [ -f /etc/skel/.config/cutefishos/shell.conf ]; then
+    install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.config/cutefishos/shell.conf "$LIVE_HOME/.config/cutefishos/shell.conf"
+fi
 # Avoid zsh-newuser-install wizard on first terminal launch (grml-zsh-config provides /etc/skel/.zshrc)
 if [ ! -f "$LIVE_HOME/.zshrc" ]; then
     if [ -f /etc/skel/.zshrc ]; then
