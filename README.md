@@ -41,3 +41,7 @@ bash ~/build-iso-in-vm.sh
 # No host (testar a ISO em VM limpa com disco virtual de 40 GB):
 bash vm-arch/test-iso.sh
 ```
+
+---
+
+<sub>Cutefish OS Arch Linux Port mantido por [`@mmlo`](https://github.com/mmlo) · [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) · [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter)</sub>

@@ -402,17 +402,21 @@ echo "  ✅ Binary & asset overlay created"
 echo ""
 echo "▶ [5/9] Configuring live session with cutefish-dm..."
 
-# os-release
+# os-release (read by Settings -> About, hostnamectl & system tools)
 sudo tee "$AIROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Cutefish OS"
-PRETTY_NAME="Cutefish OS (Arch Linux)"
+PRETTY_NAME="Cutefish OS (Arch Linux — Beta 1)"
 ID=cutefish
 ID_LIKE=arch
+VERSION="Beta 1"
+VERSION_ID="0.1-beta1"
 BUILD_ID=rolling
 ANSI_COLOR="38;2;23;147;209"
-HOME_URL="https://cutefishos.com"
-DOCUMENTATION_URL="https://github.com/cutefishos"
-SUPPORT_URL="https://github.com/cutefishos"
+HOME_URL="https://github.com/mmlo/cutefish-arch"
+DOCUMENTATION_URL="https://github.com/mmlo/cutefish-arch"
+SUPPORT_URL="https://github.com/mmlo/cutefish-arch/issues"
+VENDOR_NAME="Arch Linux Port by @mmlo"
+VENDOR_URL="https://github.com/mmlo/cutefish-arch"
 LOGO=cutefish
 EOF
 
