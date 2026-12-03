@@ -1,55 +1,101 @@
 # Cutefish OS (Arch Linux) — Beta 1
 
-Versão do **Cutefish Desktop Environment** rodando sobre **Arch Linux**, mantendo fidelidade total ao visual, stack nativa e experiência oficial do Cutefish, somada a uma loja de aplicativos independente com suporte a Arch Linux, AUR, Android e Windows.
+<p><strong>Languages:</strong> <a href="#english">🇺🇸 English</a> · <a href="#português-br">🇧🇷 Português (BR)</a></p>
 
 > ### ⬇️ Download — Beta 1 (`2026.12.02`)
-> - **[Baixar ISO direta (2,3 GB — x86_64 UEFI/BIOS)](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/cutefish-arch-2026.12.02-x86_64.iso?download=true)**
-> - **[Ver Release `v0.1-beta1` & Notas de Lançamento](https://github.com/mmlo/cutefish-arch/releases/tag/v0.1-beta1)** · **[SHA256SUMS.txt](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/SHA256SUMS.txt?download=true)**
+> - **[Direct ISO Download (2.3 GB — x86_64 UEFI/BIOS)](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/cutefish-arch-2026.12.02-x86_64.iso?download=true)**
+> - **[Release `v0.1-beta1` & Release Notes](https://github.com/mmlo/cutefish-arch/releases/tag/v0.1-beta1)** · **[SHA256SUMS.txt](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/SHA256SUMS.txt?download=true)**
 
-## Arquitetura de Repositórios
+---
+
+## English
+
+**Cutefish Desktop Environment** ported to **Arch Linux**, staying faithful to the official Cutefish visual identity, native stack, and UX while adding a standalone App Center with Arch Linux, AUR, Android, Windows, and 2-in-1 tablet support.
+
+### Repository Architecture
+
+`cutefish-settings` and all other ~20 official components are built **directly from upstream [`cutefishos/*`](https://github.com/cutefishos)** with zero patches. Only the components below are maintained specifically for the Arch Linux edition:
+
+| Repository | Purpose |
+|---|---|
+| [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) | ISO build (`archiso`), remote App Center catalog (`catalog/apps.json`), hardened wrappers, 2-in-1 tablet tools, and automation scripts |
+| [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter) | Standalone native **App Center** in C++20/`CutefishToolkit` (Pacman, AUR, npm, Android/Waydroid, Windows/Wine, EN/PT-BR) |
+| [`mmlo/cutefish-compositor`](https://github.com/mmlo/cutefish-compositor) | Fork of `cutefishos/cutefish-compositor` — 4 default shortcuts (`Win+Shift+Enter`, `Ctrl+Shift+F`, `Win+Shift+/`, `Win+Enter`) with dynamic default browser |
+| [`mmlo/cutefish-installer`](https://github.com/mmlo/cutefish-installer) | Fork of `cutefishos/cutefish-installer` — full Arch Linux support (`airootfs.sfs`, `/etc/locale.conf`, `wheel` group, `pacman-key`, `mkinitcpio -P`, UEFI/BIOS GRUB) |
+
+### Key Highlights
+
+- **Arch Linux rolling base** with `[multilib]` enabled, `pacman`, `yay` (AUR), and `pacman-contrib` (`checkupdates`)
+- **Official Cutefish stack:** `cutefish-dm`, Plymouth `cutefish-logo` with *"▲ Arch Linux Edition"* badge, official GRUB theme, official fonts (Inter OTF + Noto Mono), and unmodified upstream `cutefish-settings`
+- **Standalone App Center (`cutefish-appcenter`, EN / PT-BR):**
+  - **Cache-first remote catalog:** instant startup (~12 ms) with background sync from [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
+  - **Android (Waydroid) & Windows (Wine 11 WoW64):** on-demand install, native double-click `.apk` GUI installer and `.exe`/`.msi` runner (enabled only when Waydroid/Wine is installed)
+  - **Updates & unified Installed tabs:** dynamic filters (`All | Android | Windows | Packages`) covering catalog apps, sideloaded `.apk` files, Aurora/F-Droid installs, and Wine apps
+  - **Direct AUR `rpc/v5` search:** IPv6/Happy Eyeballs support plus automatic `git clone` + `makepkg` fallback on HTTP 429 rate limits
+  - **Hardened security:** privileged actions isolated behind `pacman-wrapper.sh`
+- **2-in-1 / Tablet support (e.g. One-Netbook T1):**
+  - **Auto-rotation (`iio-sensor-proxy` + `cutefish-autorotate`):** active only when an accelerometer is present (0% CPU on desktops/VMs), rotation lock via `cutefish-rotate-lock` or OSK `⟳` button, axis offset via `~/.config/cutefish/autorotate.offset`
+  - **Virtual Keyboard (`cutefish-osk`):** focus-safe floating touch keyboard injecting real kernel key events via `/dev/uinput` across Wayland, XWayland, Firefox, Waydroid, and Wine
+  - **Hardware & Stylus:** `thermald` (Intel), `alsa-ucm-conf` + `sof-firmware` + PipeWire, `fprintd` (fingerprint), native Firefox touch gestures (`MOZ_USE_XINPUT2=1`), **Xournal++** and **Rnote** in App Center, and `cutefish-tablet-check` diagnostics
+
+### Beta 1 Notes
+
+- **Intel & AMD GPUs:** work out of the box (Mesa + Vulkan + VA-API).
+- **NVIDIA GPUs:** boot with open-source `nouveau` on Live media; after installing to disk, install `nvidia-open` (or `nvidia`) from the App Center's **Pacman** tab.
+- **Printing (CUPS):** not preinstalled in Beta 1; install `cups` on demand from the App Center.
+- **USB Boot:** hybrid UEFI/BIOS ISO (Fedora Media Writer, GNOME Disks, Rufus DD mode, BalenaEtcher, Ventoy). Disable **Secure Boot** in UEFI before booting.
+
+---
+
+## Português (BR)
+
+Versão do **Cutefish Desktop Environment** rodando sobre **Arch Linux**, mantendo fidelidade total ao visual, stack nativa e experiência oficial do Cutefish, somada a uma loja de aplicativos independente com suporte a Arch Linux, AUR, Android, Windows e tablets 2-em-1.
+
+### Arquitetura de Repositórios
 
 O `cutefish-settings` e todos os demais ~20 componentes oficiais são compilados **diretamente do upstream [`cutefishos/*`](https://github.com/cutefishos)**, sem patches. Apenas os módulos abaixo são mantidos para a edição Arch Linux:
 
 | Repositório | Função |
 |---|---|
-| [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) | Build da ISO (`archiso`), catálogo remoto (`catalog/apps.json`), wrappers endurecidos e scripts de automação |
+| [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) | Build da ISO (`archiso`), catálogo remoto (`catalog/apps.json`), wrappers endurecidos, ferramentas 2-em-1 e scripts de automação |
 | [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter) | Aplicativo independente **Central de Aplicativos** em C++20/`CutefishToolkit` (Pacman, AUR, npm, Android/Waydroid, Windows/Wine, EN/PT-BR) |
 | [`mmlo/cutefish-compositor`](https://github.com/mmlo/cutefish-compositor) | Fork de `cutefishos/cutefish-compositor` — 4 atalhos padrão (`Win+Shift+Enter`, `Ctrl+Shift+F`, `Win+Shift+/`, `Win+Enter`) com navegador padrão dinâmico |
 | [`mmlo/cutefish-installer`](https://github.com/mmlo/cutefish-installer) | Fork de `cutefishos/cutefish-installer` — suporte completo ao Arch Linux (`airootfs.sfs`, `/etc/locale.conf`, grupo `wheel`, `pacman-key`, `mkinitcpio -P`, GRUB UEFI/BIOS) |
 
-## Diferenciais desta versão
+### Diferenciais desta versão
 
 - **Base Arch Linux** com `[multilib]` habilitado, `pacman`, `yay` (AUR) e `pacman-contrib` (`checkupdates`)
 - **Stack oficial do Cutefish:** `cutefish-dm` (login nativo), Plymouth `cutefish-logo` com selo *"▲ Arch Linux Edition"*, tema oficial do GRUB, fontes oficiais (Inter OTF + Noto Mono) e `cutefish-settings` 100% original do upstream
 - **Central de Aplicativos independente (`cutefish-appcenter`, EN / PT-BR):**
-  - **Catálogo remoto (*cache-first*):** carrega instantaneamente do cache local (~12 ms) e sincroniza em background a partir de [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
-  - **Compatibilidade Android (Waydroid) & Windows (Wine 11 WoW64):** instalação sob demanda, duplo clique nativo em arquivos `.apk` (via interface gráfica do App Center) e `.exe`/`.msi` (ativados apenas quando Waydroid/Wine estiver instalado)
-  - **Aba Atualizações:** verifica updates oficiais (`checkupdates`), AUR (`yay -Qua`), CLIs npm, Android e Windows, com atualização individual ou **Atualizar tudo**
-  - **Aba Instalados unificada:** filtros dinâmicos (`Todos | Android | Windows | Pacotes`) permitindo desinstalar inclusive `.apk` e `.exe` instalados fora do catálogo
+  - **Catálogo remoto (*cache-first*):** carrega instantaneamente (~12 ms) e sincroniza em background a partir de [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
+  - **Compatibilidade Android (Waydroid) & Windows (Wine 11 WoW64):** instalação sob demanda, duplo clique nativo em `.apk` (interface gráfica do App Center) e `.exe`/`.msi` (ativados apenas quando Waydroid/Wine estiver instalado)
+  - **Aba Atualizações & Aba Instalados unificada:** filtros dinâmicos (`Todos | Android | Windows | Pacotes`) permitindo desinstalar inclusive `.apk` e `.exe` instalados fora do catálogo
   - **Busca AUR direta via `rpc/v5`:** suporte a IPv6/Happy Eyeballs e fallback automático via `git clone` + `makepkg` caso o IPv4 sofra rate limit (HTTP 429)
-  - **Segurança:** privilégios isolados via `pacman-wrapper.sh` (sem `cp`/`rm`/`tar`/`npm`/`bash` abertos no `sudoers`)
-
-## Notas da Beta 1
-
-- **Hardware suportado out-of-the-box:** GPUs Intel e AMD (Mesa + Vulkan + VA-API), Wi-Fi (`NetworkManager` + `linux-firmware`), Bluetooth (`bluez`), áudio (`PipeWire` + `WirePlumber` + `sof-firmware` + `alsa-ucm-conf`), microcode Intel/AMD e controle térmico Intel (`thermald`).
+  - **Segurança:** privilégios isolados via `pacman-wrapper.sh`
 - **Suporte 2-em-1 / Tablets (ex.: One-Netbook T1):**
-  - **Auto-rotação (`iio-sensor-proxy` + `cutefish-autorotate`):** ativa automaticamente apenas quando há acelerômetro (0% CPU em desktops/VMs); trava rápida via `cutefish-rotate-lock` ou botão `⟳` do teclado virtual; ajuste de eixo via `~/.config/cutefish/autorotate.offset`.
-  - **Teclado Virtual (`cutefish-osk`):** teclado touch flutuante no Launcher que não rouba foco e injeta teclas via `/dev/uinput` em apps Wayland, XWayland, Firefox, Waydroid e Wine.
-  - **Touchscreen, caneta stylus e biometria:** `libinput` + `libwacom`, toque nativo no Firefox (`MOZ_USE_XINPUT2=1`), `fprintd` integrado à página *Impressão Digital*, apps **Xournal++** e **Rnote** na Central de Aplicativos e comando `cutefish-tablet-check` para diagnóstico rápido.
-- **GPUs NVIDIA:** iniciam com driver livre `nouveau` na sessão Live; após instalar no disco, recomenda-se instalar `nvidia-open` (ou `nvidia`) pela aba **Pacman** da Central de Aplicativos.
-- **Impressoras (CUPS):** não pré-instalado na ISO Beta 1; pode ser instalado sob demanda (`cups`) pela Central de Aplicativos.
-- **Apps Android (Waydroid):** utiliza o kernel padrão do Arch Linux (que já inclui `binder` nativo) e imagem LineageOS Vanilla; apps que exigem Google Play Services podem ser instalados via Aurora Store / F-Droid diretamente pela Central.
+  - **Auto-rotação (`iio-sensor-proxy` + `cutefish-autorotate`):** ativa automaticamente apenas quando há acelerômetro (0% CPU em desktops/VMs); trava rápida via `cutefish-rotate-lock` ou botão `⟳` do teclado virtual; ajuste de eixo via `~/.config/cutefish/autorotate.offset`
+  - **Teclado Virtual (`cutefish-osk`):** teclado touch flutuante no Launcher que não rouba foco e injeta teclas via `/dev/uinput` em apps Wayland, XWayland, Firefox, Waydroid e Wine
+  - **Touchscreen, caneta stylus e biometria:** `thermald` (Intel), `alsa-ucm-conf` + `sof-firmware` + PipeWire, `fprintd`, gestos touch no Firefox (`MOZ_USE_XINPUT2=1`), **Xournal++** e **Rnote** na loja e diagnóstico `cutefish-tablet-check`
 
-## Build & Teste da ISO
+### Notas da Beta 1
+
+- **GPUs Intel e AMD:** funcionam out-of-the-box (Mesa + Vulkan + VA-API).
+- **GPUs NVIDIA:** iniciam com driver livre `nouveau` na sessão Live; após instalar no disco, recomenda-se instalar `nvidia-open` (ou `nvidia`) pela aba **Pacman** da Central de Aplicativos.
+- **Impressoras (CUPS):** não pré-instalado na ISO Beta 1; instalável sob demanda (`cups`) pela Central de Aplicativos.
+- **Boot via pendrive:** ISO híbrida UEFI/BIOS (Fedora Media Writer, Discos/GNOME Disks, Rufus modo DD, BalenaEtcher ou Ventoy). Desative o **Secure Boot** na UEFI antes de iniciar.
+
+---
+
+## Build & Test ISO
 
 ```bash
-# Dentro da VM Arch de build:
+# Inside the Arch build VM:
 bash ~/build-iso-in-vm.sh
 
-# No host (testar a ISO em VM limpa com disco virtual de 40 GB):
+# On host (boot a clean 40 GB virtual disk):
 bash vm-arch/test-iso.sh
 ```
 
 ---
 
-<sub>Cutefish OS Arch Linux Port mantido por [`@mmlo`](https://github.com/mmlo) · [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) · [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter)</sub>
+<sub>Cutefish OS Arch Linux Port maintained by [`@mmlo`](https://github.com/mmlo) · [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) · [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter)</sub>
