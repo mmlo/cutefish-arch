@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Cutefish OS 2-in-1 Auto-Rotation daemon.
+
+Watches iio-sensor-proxy (`monitor-sensor`) and applies display rotation via
+`cutefish-displayctl` whenever the device orientation changes.
+Exits immediately with 0% CPU on desktops/VMs without an accelerometer.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+CONFIG_DIR = os.path.expanduser("~/.config/cutefish")
+LOCK_FILE = os.path.join(CONFIG_DIR, "autorotate.lock")
+OFFSET_FILE = os.path.join(CONFIG_DIR, "autorotate.offset")
+
+ORIENTATION_TO_ROT = {
+    "normal": 0,
+    "right-up": 1,
+    "bottom-up": 2,
+    "left-up": 3,
+}
+
+
+def read_offset() -> int:
+    try:
+        return int(open(OFFSET_FILE).read().strip()) % 4
+    except Exception:
+        return 0
+
+
+def has_accelerometer() -> bool:
+    try:
+        out = subprocess.check_output(
+            [
+                "gdbus", "call", "--system",
+                "--dest", "net.hadess.SensorProxy",
+                "--object-path", "/net/hadess/SensorProxy",
+                "--method", "org.freedesktop.DBus.Properties.Get",
+                "net.hadess.SensorProxy", "HasAccelerometer",
+            ],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=5,
+        )
+        return "true" in out.lower()
+    except Exception:
+        return False
+
+
+def pick_internal_display(state: dict):
+    physical = state.get("physicalDisplays") or []
+    logical = state.get("logicalDisplays") or []
+    by_id = {d["id"]: d for d in logical}
+
+    # Prefer built-in laptop/tablet panel (eDP / DSI / LVDS)
+    for p in physical:
+        conn = (p.get("connector") or "").lower()
+        if conn.startswith(("edp", "dsi", "lvds")) and p["id"] in by_id:
+            return p["id"]
+    for d in logical:
+        if d.get("primary"):
+            return d["id"]
+    return logical[0]["id"] if logical else None
+
+
+def apply_rotation(rot: int) -> None:
+    if os.path.exists(LOCK_FILE):
+        return
+    try:
+        raw = subprocess.check_output(["cutefish-displayctl", "list"], text=True, timeout=5)
+        state = json.loads(raw)
+    except Exception:
+        return
+
+    target_id = pick_internal_display(state)
+    if not target_id:
+        return
+
+    logical = state.get("logicalDisplays") or []
+    physical_by_id = {p["id"]: p for p in (state.get("physicalDisplays") or [])}
+
+    cur_rot = None
+    for d in logical:
+        if d["id"] == target_id:
+            cur_rot = int(d.get("rotation", 0))
+            break
+    if cur_rot == rot:
+        return
+
+    displays = []
+    primary = ""
+    for d in logical:
+        did = d["id"]
+        if d.get("primary"):
+            primary = did
+        phys = physical_by_id.get(did, {})
+        modes = phys.get("modes") or []
+        cur_mode = next((m for m in modes if m.get("current")), modes[0] if modes else {})
+        displays.append({
+            "id": did,
+            "enabled": True,
+            "scale120": int(d.get("scale120", 120)),
+            "rotation": rot if did == target_id else int(d.get("rotation", 0)),
+            "mode": {
+                "width": int(cur_mode.get("width", d.get("width", 1920))),
+                "height": int(cur_mode.get("height", d.get("height", 1080))),
+                "refreshMilliHz": int(cur_mode.get("refreshMilliHz", 60000)),
+                "pixelClockKHz": int(cur_mode.get("pixelClockKHz", 0)),
+                "horizontalTotal": int(cur_mode.get("horizontalTotal", 0)),
+                "verticalTotal": int(cur_mode.get("verticalTotal", 0)),
+                "flags": int(cur_mode.get("flags", 0)),
+                "preferred": bool(cur_mode.get("preferred", False)),
+                "name": str(cur_mode.get("name", "")),
+            },
+        })
+
+    cfg = {
+        "instanceId": state.get("instanceId", ""),
+        "topologyGeneration": state.get("topologyGeneration", "0"),
+        "appliedRevision": state.get("appliedRevision", "0"),
+        "primary": primary or target_id,
+        "displays": displays,
+        "placements": [],
+        "mirrorGroups": [],
+    }
+
+    fd, path = tempfile.mkstemp(prefix="cutefish-rot-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(cfg, f)
+        subprocess.run(["cutefish-displayctl", "apply", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def main() -> int:
+    # Give session & iio-sensor-proxy a moment at login
+    time.sleep(2)
+    if not has_accelerometer():
+        return 0
+
+    proc = subprocess.Popen(
+        ["monitor-sensor", "--accel"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        bufsize=1,
+    )
+    pattern = re.compile(r"orientation(?: changed)?:\s*(normal|left-up|right-up|bottom-up)")
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        m = pattern.search(line)
+        if not m:
+            continue
+        orient = m.group(1)
+        rot = (ORIENTATION_TO_ROT[orient] + read_offset()) % 4
+        apply_rotation(rot)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,12 @@
+[Unit]
+Description=Cutefish OS 2-in-1 Auto-Rotation Service
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/cutefish-autorotate
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

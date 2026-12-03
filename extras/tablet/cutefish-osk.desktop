@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Virtual Keyboard
+Name[pt_BR]=Teclado Virtual
+Comment=On-screen touch keyboard for 2-in-1 / Tablet mode
+Comment[pt_BR]=Teclado virtual para modo Tablet / 2-em-1
+Exec=/usr/local/bin/cutefish-osk
+Icon=input-keyboard
+Categories=Utility;Accessibility;
+Keywords=keyboard;osk;touch;tablet;teclado;
+StartupNotify=false

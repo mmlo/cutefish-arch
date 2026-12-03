@@ -101,12 +101,21 @@ librsvg
 adwaita-icon-theme
 sound-theme-freedesktop
 
-# Audio (PipeWire)
+# Audio (PipeWire + Intel SOF UCM)
 pipewire
 pipewire-pulse
 pipewire-alsa
 wireplumber
+alsa-ucm-conf
 rtkit
+
+# 2-in-1 / Tablet support (One-Netbook T1 & convertibles)
+iio-sensor-proxy
+thermald
+fprintd
+python-evdev
+python-gobject
+i2c-tools
 
 # System services & desktop integration
 accountsservice
@@ -366,6 +375,27 @@ SUDOERS
 fi
 sudo visudo -c -f "$AIROOTFS/etc/sudoers.d/cutefish-appcenter"
 
+# 2-in-1 / Tablet utilities (auto-rotation, on-screen keyboard, uinput & diagnostics)
+sudo install -d "$AIROOTFS/usr/local/bin" "$AIROOTFS/etc/systemd/user/default.target.wants" \
+    "$AIROOTFS/etc/udev/rules.d" "$AIROOTFS/etc/modules-load.d"
+for tool in cutefish-autorotate cutefish-rotate-lock cutefish-osk cutefish-tablet-check; do
+    if [ -f "/usr/local/bin/$tool" ]; then
+        sudo install -m 755 "/usr/local/bin/$tool" "$AIROOTFS/usr/local/bin/$tool"
+    fi
+done
+if [ -f /etc/systemd/user/cutefish-autorotate.service ]; then
+    sudo install -m 644 /etc/systemd/user/cutefish-autorotate.service "$AIROOTFS/etc/systemd/user/cutefish-autorotate.service"
+    sudo ln -sf /etc/systemd/user/cutefish-autorotate.service "$AIROOTFS/etc/systemd/user/default.target.wants/cutefish-autorotate.service"
+fi
+sudo tee "$AIROOTFS/etc/udev/rules.d/60-cutefish-uinput.rules" >/dev/null <<'UINPUT_RULE'
+KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", TAG+="uaccess"
+UINPUT_RULE
+echo "uinput" | sudo tee "$AIROOTFS/etc/modules-load.d/cutefish-uinput.conf" >/dev/null
+sudo tee "$AIROOTFS/etc/environment" >/dev/null <<'ENVEOF'
+MOZ_ENABLE_WAYLAND=1
+MOZ_USE_XINPUT2=1
+ENVEOF
+
 # Default Dock pins for new users & live session (cutefishConfig("shell") -> ~/.config/cutefish/shell.conf)
 sudo install -d "$AIROOTFS/etc/skel/.config/cutefish"
 sudo tee "$AIROOTFS/etc/skel/.config/cutefish/shell.conf" >/dev/null <<'SHELLCONF'
@@ -545,11 +575,12 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 SERVICE
 
-# Enable services via symlinks (official stack: cutefish-dm, NetworkManager, bluetooth)
+# Enable services via symlinks (official stack: cutefish-dm, NetworkManager, bluetooth, thermald)
 sudo install -d "$AIROOTFS/etc/systemd/system/multi-user.target.wants"
 sudo ln -sf /usr/lib/systemd/system/cutefish-live-setup.service "$AIROOTFS/etc/systemd/system/multi-user.target.wants/cutefish-live-setup.service"
 sudo ln -sf /usr/lib/systemd/system/NetworkManager.service "$AIROOTFS/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
 sudo ln -sf /usr/lib/systemd/system/bluetooth.service "$AIROOTFS/etc/systemd/system/multi-user.target.wants/bluetooth.service"
+sudo ln -sf /usr/lib/systemd/system/thermald.service "$AIROOTFS/etc/systemd/system/multi-user.target.wants/thermald.service"
 sudo ln -sf /usr/lib/systemd/system/cutefish-dm.service "$AIROOTFS/etc/systemd/system/display-manager.service"
 sudo ln -sf /usr/lib/systemd/system/graphical.target "$AIROOTFS/etc/systemd/system/default.target"
 

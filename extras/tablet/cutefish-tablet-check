@@ -1,0 +1,47 @@
+#!/bin/bash
+# Diagnostic & calibration helper for 2-in-1 / Tablet hardware (e.g. One-Netbook T1)
+set -u
+
+echo "╔══════════════════════════════════════════════════════════════╗"
+echo "║       Cutefish OS (Arch) — 2-in-1 / Tablet Diagnostics      ║"
+echo "╚══════════════════════════════════════════════════════════════╝"
+echo ""
+
+echo "▶ Kernel & Hardware:"
+uname -r
+cat /sys/class/dmi/id/product_name 2>/dev/null || true
+echo ""
+
+echo "▶ Intel Thermal Daemon (thermald):"
+systemctl is-active thermald.service 2>/dev/null || echo "inactive"
+echo ""
+
+echo "▶ Accelerometer / Auto-Rotation (iio-sensor-proxy):"
+systemctl is-active iio-sensor-proxy.service 2>/dev/null || echo "inactive (starts automatically if sensor detected)"
+if command -v gdbus >/dev/null 2>&1; then
+    gdbus call --system --dest net.hadess.SensorProxy \
+        --object-path /net/hadess/SensorProxy \
+        --method org.freedesktop.DBus.Properties.Get \
+        net.hadess.SensorProxy HasAccelerometer 2>/dev/null || echo "SensorProxy not active"
+fi
+systemctl --user is-active cutefish-autorotate.service 2>/dev/null || echo "cutefish-autorotate user service inactive"
+echo "  Tip: if rotation is offset by 90/180/270 deg on One-Netbook T1:"
+echo "       echo 1 > ~/.config/cutefish/autorotate.offset   # try 1, 2, or 3"
+echo "       systemctl --user restart cutefish-autorotate"
+echo ""
+
+echo "▶ Virtual Keyboard (/dev/uinput):"
+ls -l /dev/uinput 2>/dev/null || echo "/dev/uinput missing (run: sudo modprobe uinput)"
+echo "  Groups: $(id -nG)"
+echo ""
+
+echo "▶ Touchscreen & Stylus (libinput):"
+libinput list-devices 2>/dev/null | grep -E "Device:|Capabilities:" | grep -B1 -E "touch|tablet" || echo "No touch/tablet device reported (try with sudo)"
+echo ""
+
+echo "▶ Audio (PipeWire / Intel SOF):"
+pactl list short sinks 2>/dev/null || echo "PipeWire not running in this shell"
+echo ""
+
+echo "▶ Fingerprint Reader (fprintd):"
+fprintd-list "$USER" 2>/dev/null || echo "No fingerprint reader detected"

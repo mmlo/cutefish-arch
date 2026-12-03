@@ -1,0 +1,14 @@
+#!/bin/bash
+# Toggles 2-in-1 auto-rotation lock for Cutefish OS.
+set -euo pipefail
+LOCK="$HOME/.config/cutefish/autorotate.lock"
+mkdir -p "$HOME/.config/cutefish"
+if [ -f "$LOCK" ]; then
+    rm -f "$LOCK"
+    echo "Auto-rotation UNLOCKED"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "Cutefish OS" "Auto-rotation enabled" 2>/dev/null || true
+else
+    touch "$LOCK"
+    echo "Auto-rotation LOCKED"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "Cutefish OS" "Auto-rotation locked" 2>/dev/null || true
+fi

@@ -27,7 +27,11 @@ O `cutefish-settings` e todos os demais ~20 componentes oficiais são compilados
 
 ## Notas da Beta 1
 
-- **Hardware suportado out-of-the-box:** GPUs Intel e AMD (Mesa + Vulkan + VA-API), Wi-Fi (`NetworkManager` + `linux-firmware`), Bluetooth (`bluez`), áudio (`PipeWire` + `WirePlumber`), microcode Intel/AMD.
+- **Hardware suportado out-of-the-box:** GPUs Intel e AMD (Mesa + Vulkan + VA-API), Wi-Fi (`NetworkManager` + `linux-firmware`), Bluetooth (`bluez`), áudio (`PipeWire` + `WirePlumber` + `sof-firmware` + `alsa-ucm-conf`), microcode Intel/AMD e controle térmico Intel (`thermald`).
+- **Suporte 2-em-1 / Tablets (ex.: One-Netbook T1):**
+  - **Auto-rotação (`iio-sensor-proxy` + `cutefish-autorotate`):** ativa automaticamente apenas quando há acelerômetro (0% CPU em desktops/VMs); trava rápida via `cutefish-rotate-lock` ou botão `⟳` do teclado virtual; ajuste de eixo via `~/.config/cutefish/autorotate.offset`.
+  - **Teclado Virtual (`cutefish-osk`):** teclado touch flutuante no Launcher que não rouba foco e injeta teclas via `/dev/uinput` em apps Wayland, XWayland, Firefox, Waydroid e Wine.
+  - **Touchscreen, caneta stylus e biometria:** `libinput` + `libwacom`, toque nativo no Firefox (`MOZ_USE_XINPUT2=1`), `fprintd` integrado à página *Impressão Digital*, apps **Xournal++** e **Rnote** na Central de Aplicativos e comando `cutefish-tablet-check` para diagnóstico rápido.
 - **GPUs NVIDIA:** iniciam com driver livre `nouveau` na sessão Live; após instalar no disco, recomenda-se instalar `nvidia-open` (ou `nvidia`) pela aba **Pacman** da Central de Aplicativos.
 - **Impressoras (CUPS):** não pré-instalado na ISO Beta 1; pode ser instalado sob demanda (`cups`) pela Central de Aplicativos.
 - **Apps Android (Waydroid):** utiliza o kernel padrão do Arch Linux (que já inclui `binder` nativo) e imagem LineageOS Vanilla; apps que exigem Google Play Services podem ser instalados via Aurora Store / F-Droid diretamente pela Central.
