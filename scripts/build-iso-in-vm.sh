@@ -185,6 +185,25 @@ abseil-cpp
 libwebp
 libtiff
 lcms2
+
+# Reef (macOS .app/.dmg/.pkg compatibility layer) & Cutefish WebKit runtime
+libxml2-legacy
+hyphen
+hyphen-en
+libexttextcat
+libsndfile
+libcups
+enchant
+libxslt
+libbsd
+bubblewrap
+xdg-dbus-proxy
+gst-plugins-base
+gst-plugins-good
+libpsl
+libseccomp
+harfbuzz-icu
+libavif
 PACKAGES
 
 # Auto-detect ALL official repo packages owning shared libraries linked by any Cutefish binary/plugin
@@ -213,27 +232,40 @@ echo ""
 echo "▶ [4/9] Collecting Cutefish binaries, libraries, themes & translations..."
 AIROOTFS="$PROFILE/airootfs"
 
-# Binaries (Cutefish + yay)
+# Binaries (Cutefish + Reef + yay)
 sudo install -d "$AIROOTFS/usr/bin"
-for bin in /usr/bin/cutefish-*; do
+for bin in /usr/bin/cutefish-* /usr/bin/reef /usr/bin/reef-authhelper /usr/bin/reef-diagnose; do
     [ -e "$bin" ] || continue
     sudo cp -a "$bin" "$AIROOTFS/usr/bin/"
 done
 [ -x /usr/bin/yay ] && sudo install -Dm755 /usr/bin/yay "$AIROOTFS/usr/bin/yay"
 
-# Libexec
+# Libexec (Cutefish + Reef + WebKit)
 sudo install -d "$AIROOTFS/usr/libexec"
 for f in /usr/libexec/cutefish-*; do
     [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/usr/libexec/"
 done
 
-# Libraries (libcutefish*, liblzfse*, libical*.so.3*)
+# Libraries (libcutefish*, liblzfse*, libical*.so.3*, cutefish-reef + isolated compat libs)
 sudo install -d "$AIROOTFS/usr/lib"
 for lib in /usr/lib/libcutefish*.so* /usr/lib/liblzfse.so* /usr/lib/libical*.so.3*; do
     [ -e "$lib" ] || continue
     sudo cp -a "$lib" "$AIROOTFS/usr/lib/"
 done
 [ -d /usr/lib/cutefish ] && sudo cp -a /usr/lib/cutefish "$AIROOTFS/usr/lib/"
+[ -d /usr/lib/cutefish-reef ] && sudo cp -a /usr/lib/cutefish-reef "$AIROOTFS/usr/lib/"
+
+# Reef thumbnailer & full license/attribution docs (BSD-3-Clause, APSL-2.0 source, LGPL, Apache-2.0)
+if [ -f /usr/share/thumbnailers/cutefish-reef.thumbnailer ]; then
+    sudo install -d "$AIROOTFS/usr/share/thumbnailers"
+    sudo cp -a /usr/share/thumbnailers/cutefish-reef.thumbnailer "$AIROOTFS/usr/share/thumbnailers/"
+fi
+for docdir in /usr/share/doc/cutefish-reef /usr/share/doc/cutefish-webkit; do
+    if [ -d "$docdir" ]; then
+        sudo install -d "$AIROOTFS/usr/share/doc"
+        sudo cp -a "$docdir" "$AIROOTFS/usr/share/doc/"
+    fi
+done
 
 # Qt6 plugins
 for d in /usr/lib/qt6/plugins/*/; do
@@ -246,10 +278,12 @@ for d in /usr/lib/qt6/plugins/*/; do
     done
 done
 
-# Strip unneeded debug symbols from Cutefish binaries & libraries for faster cold-start and smaller ISO
+# Strip unneeded debug symbols from Arch-compiled Cutefish binaries & libraries for faster cold-start and smaller ISO
+# (Explicitly keep Reef & cutefish-webkit untouched to preserve patched RUNPATH and Mach-O frameworks)
 echo "  Stripping unneeded symbols from Cutefish binaries and libraries..."
-sudo find "$AIROOTFS/usr/bin" "$AIROOTFS/usr/libexec" "$AIROOTFS/usr/lib" \
+sudo find "$AIROOTFS/usr/bin" "$AIROOTFS/usr/libexec" "$AIROOTFS/usr/lib" -maxdepth 2 \
     -type f \( -name 'cutefish-*' -o -name 'libcutefish*.so*' -o -name 'liblzfse.so*' -o -name 'libical*.so.3*' \) \
+    ! -name 'libcutefish-webkit*' \
     -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 # Share directories (cutefish, cutefish-*, wallpapers/backgrounds, icons)
@@ -333,6 +367,11 @@ sudo tee "$AIROOTFS/usr/lib/tmpfiles.d/cutefish-dm.conf" >/dev/null <<'TMPF'
 d /var/lib/cutefish-dm 0755 root root -
 d /var/lib/cutefish-greeter 0750 cutefish-greeter cutefish-greeter -
 TMPF
+sudo tee "$AIROOTFS/usr/lib/tmpfiles.d/cutefish-reef.conf" >/dev/null <<'REEFTMP'
+d /Applications 2775 root wheel -
+a+ /Applications - - - - g:wheel:rwx,d:g:wheel:rwx
+d /Volumes 1777 root root -
+REEFTMP
 for f in /etc/pam.d/cutefish*; do
     [ -e "$f" ] && sudo cp -a "$f" "$AIROOTFS/etc/pam.d/"
 done
@@ -569,6 +608,9 @@ if [ ! -f "$LIVE_HOME/.zshrc" ]; then
 fi
 install -d -o cutefish-greeter -g cutefish-greeter /var/lib/cutefish-greeter 2>/dev/null || true
 install -d -m 755 /var/lib/cutefish-dm
+install -d -o root -g wheel -m 2775 /Applications
+setfacl -m g:wheel:rwx -m d:g:wheel:rwx /Applications 2>/dev/null || true
+install -d -o root -g root -m 1777 /Volumes
 fc-cache -f 2>/dev/null || true
 
 if [ -f /usr/share/applications/cutefish-installer.desktop ]; then
@@ -679,7 +721,7 @@ echo "  ✅ Boot menu customized"
 # ─── Step 7: Update profiledef.sh (auto-preserving +x for ALL executables in airootfs!) ───
 echo ""
 echo "▶ [7/9] Updating profile definition..."
-sudo python3 - "$PROFILE" "$AIROOTFS" <<'PY'
+sudo env CUTEFISH_ISO_VERSION="${CUTEFISH_ISO_VERSION:-}" python3 - "$PROFILE" "$AIROOTFS" <<'PY'
 import os, stat, sys
 from pathlib import Path
 
@@ -725,7 +767,7 @@ lines = [
     'iso_label="CUTEFISH_ARCH_$(date +%Y%m)"',
     'iso_publisher="Cutefish OS (Arch Linux)"',
     'iso_application="Cutefish OS Live/Install Medium"',
-    'iso_version="$(date +%Y.%m.%d)"',
+    f'iso_version="{os.environ.get("CUTEFISH_ISO_VERSION") or "$(date +%Y.%m.%d)"}"',
     'install_dir="arch"',
     "buildmodes=('iso')",
     'bootmodes=(',

@@ -3,14 +3,14 @@
 <p><strong>Languages:</strong> <a href="#english">🇺🇸 English</a> · <a href="#português-br">🇧🇷 Português (BR)</a></p>
 
 > ### ⬇️ Download — Beta 1 (`2026.12.02`)
-> - **[Direct ISO Download (2.3 GB — x86_64 UEFI/BIOS)](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/cutefish-arch-2026.12.02-x86_64.iso?download=true)**
+> - **[Direct ISO Download (2.4 GB — x86_64 UEFI/BIOS)](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/cutefish-arch-2026.12.02-x86_64.iso?download=true)**
 > - **[Release `v0.1-beta1` & Release Notes](https://github.com/mmlo/cutefish-arch/releases/tag/v0.1-beta1)** · **[SHA256SUMS.txt](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/SHA256SUMS.txt?download=true)**
 
 ---
 
 ## English
 
-**Cutefish Desktop Environment** ported to **Arch Linux**, staying faithful to the official Cutefish visual identity, native stack, and UX while adding a standalone App Center with Arch Linux, AUR, Android, Windows, and 2-in-1 tablet support.
+**Cutefish Desktop Environment** ported to **Arch Linux**, staying faithful to the official Cutefish visual identity, native stack, and UX while adding **Reef** (native macOS `.app`/`.dmg`/`.pkg` compatibility preinstalled out of the box), a standalone App Center with Arch Linux, AUR, Android, Windows, and 2-in-1 tablet support.
 
 ### Repository Architecture
 
@@ -25,8 +25,9 @@
 
 ### Key Highlights
 
-- **Arch Linux rolling base** with `[multilib]` enabled, `pacman`, `yay` (AUR), and `pacman-contrib` (`checkupdates`)
-- **Official Cutefish stack:** `cutefish-dm`, Plymouth `cutefish-logo` with *"▲ Arch Linux Edition"* badge, official GRUB theme, official fonts (Inter OTF + Noto Mono), and unmodified upstream `cutefish-settings`
+- **Arch Linux rolling base** with `[multilib]` enabled, `pacman`, `yay` (AUR), `pacman-contrib` (`checkupdates`), `zram-generator` (`zstd` compressed swap + tuned `sysctl`), and stripped Cutefish binaries/libraries
+- **Official Cutefish stack (synced to Dec 2, 2026 upstream):** `cutefish-dm`, Plymouth `cutefish-logo` with *"▲ Arch Linux Edition"* badge, official GRUB theme, floating glass notifications, File Manager permissions panel, `libghostty-vt` Terminal, Clock & Disk Utility, dynamic Calendar icon, official fonts (Inter OTF + Noto Mono), and unmodified upstream `cutefish-settings`
+- **Reef — macOS App Compatibility (preinstalled out of the box):** native Mach-O loader, clean-room Cocoa/AppKit/SwiftUI/Metal frameworks (`BSD-3-Clause`), `cutefish-webkit`, `.dmg` mounting via `org.cutefish.Mounts1`, `.pkg` installer, `/Applications` & `/Volumes` ready, with isolated runtime compatibility libs under `/usr/lib/cutefish-reef/compat` (zero conflicts with Arch system packages)
 - **Standalone App Center (`cutefish-appcenter`, EN / PT-BR):**
   - **Cache-first remote catalog:** instant startup (~12 ms) with background sync from [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
   - **Android (Waydroid) & Windows (Wine 11 WoW64):** on-demand install, native double-click `.apk` GUI installer and `.exe`/`.msi` runner (enabled only when Waydroid/Wine is installed)
@@ -49,7 +50,7 @@
 
 ## Português (BR)
 
-Versão do **Cutefish Desktop Environment** rodando sobre **Arch Linux**, mantendo fidelidade total ao visual, stack nativa e experiência oficial do Cutefish, somada a uma loja de aplicativos independente com suporte a Arch Linux, AUR, Android, Windows e tablets 2-em-1.
+Versão do **Cutefish Desktop Environment** rodando sobre **Arch Linux**, mantendo fidelidade total ao visual, stack nativa e experiência oficial do Cutefish — agora com **Reef** (compatibilidade nativa com apps macOS `.app`/`.dmg`/`.pkg` pré-instalado), loja de aplicativos independente com suporte a Arch Linux, AUR, Android, Windows e tablets 2-em-1.
 
 ### Arquitetura de Repositórios
 
@@ -64,8 +65,9 @@ O `cutefish-settings` e todos os demais ~20 componentes oficiais são compilados
 
 ### Diferenciais desta versão
 
-- **Base Arch Linux** com `[multilib]` habilitado, `pacman`, `yay` (AUR) e `pacman-contrib` (`checkupdates`)
-- **Stack oficial do Cutefish:** `cutefish-dm` (login nativo), Plymouth `cutefish-logo` com selo *"▲ Arch Linux Edition"*, tema oficial do GRUB, fontes oficiais (Inter OTF + Noto Mono) e `cutefish-settings` 100% original do upstream
+- **Base Arch Linux** com `[multilib]` habilitado, `pacman`, `yay` (AUR), `pacman-contrib` (`checkupdates`), `zram-generator` (swap comprimido em `zstd` + tuning de `sysctl`) e binários/bibliotecas do Cutefish otimizados com `strip`
+- **Stack oficial do Cutefish (atualizada com commits de 02/12/2026):** `cutefish-dm` (login nativo), Plymouth `cutefish-logo` com selo *"▲ Arch Linux Edition"*, tema oficial do GRUB, notificações em vidro flutuante, painel de Permissões no Gerenciador de Arquivos, Terminal com `libghostty-vt`, Relógio & Utilitário de Disco, ícone dinâmico do Calendário, fontes oficiais (Inter OTF + Noto Mono) e `cutefish-settings` 100% original do upstream
+- **Reef — Compatibilidade com apps macOS (pré-instalado out-of-the-box):** carregador Mach-O nativo, frameworks clean-room Cocoa/AppKit/SwiftUI/Metal (`BSD-3-Clause`), `cutefish-webkit`, montagem de `.dmg` via `org.cutefish.Mounts1`, instalador `.pkg` e pastas `/Applications` e `/Volumes` prontas, com runtime de compatibilidade isolado em `/usr/lib/cutefish-reef/compat` (zero conflito com bibliotecas do Arch)
 - **Central de Aplicativos independente (`cutefish-appcenter`, EN / PT-BR):**
   - **Catálogo remoto (*cache-first*):** carrega instantaneamente (~12 ms) e sincroniza em background a partir de [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
   - **Compatibilidade Android (Waydroid) & Windows (Wine 11 WoW64):** instalação sob demanda, duplo clique nativo em `.apk` (interface gráfica do App Center) e `.exe`/`.msi` (ativados apenas quando Waydroid/Wine estiver instalado)
