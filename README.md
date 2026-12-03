@@ -19,7 +19,7 @@
 | Repository | Purpose |
 |---|---|
 | [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) | ISO build (`archiso`), remote App Center catalog (`catalog/apps.json`), hardened wrappers, 2-in-1 tablet tools, and automation scripts |
-| [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter) | Standalone native **App Center** in C++20/`CutefishToolkit` (Pacman, AUR, npm, Android/Waydroid, Windows/Wine, EN/PT-BR) |
+| [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter) | Standalone native **App Center** in C++20/`CutefishToolkit` (Pacman, AUR, npm, Android/Waydroid, Windows/Wine, macOS/Reef Homebrew Cask, EN/PT-BR) |
 | [`mmlo/cutefish-compositor`](https://github.com/mmlo/cutefish-compositor) | Fork of `cutefishos/cutefish-compositor` — 4 default shortcuts (`Win+Shift+Enter`, `Ctrl+Shift+F`, `Win+Shift+/`, `Win+Enter`) with dynamic default browser |
 | [`mmlo/cutefish-installer`](https://github.com/mmlo/cutefish-installer) | Fork of `cutefishos/cutefish-installer` — full Arch Linux support (`airootfs.sfs`, `/etc/locale.conf`, `wheel` group, `pacman-key`, `mkinitcpio -P`, UEFI/BIOS GRUB) |
 
@@ -31,7 +31,8 @@
 - **Standalone App Center (`cutefish-appcenter`, EN / PT-BR):**
   - **Cache-first remote catalog:** instant startup (~12 ms) with background sync from [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
   - **Android (Waydroid) & Windows (Wine 11 WoW64):** on-demand install, native double-click `.apk` GUI installer and `.exe`/`.msi` runner (enabled only when Waydroid/Wine is installed)
-  - **Updates & unified Installed tabs:** dynamic filters (`All | Android | Windows | Packages`) covering catalog apps, sideloaded `.apk` files, Aurora/F-Droid installs, and Wine apps
+  - **macOS (Reef / Homebrew Cask) tab:** built-in search across Homebrew Cask (`formulae.brew.sh/api/cask.json`), automatic Intel `x86_64`/Universal release selection, `.dmg`/`.zip`/`.pkg` extraction into `/Applications`, architecture verification, and unified `macOS` filter in **Installed** & **Updates**
+  - **Updates & unified Installed tabs:** dynamic filters (`All | Android | Windows | macOS | Packages`) covering catalog apps, sideloaded `.apk` files, Aurora/F-Droid installs, Wine apps, and `/Applications/*.app` macOS bundles
   - **Direct AUR `rpc/v5` search:** IPv6/Happy Eyeballs support plus automatic `git clone` + `makepkg` fallback on HTTP 429 rate limits
   - **Hardened security:** privileged actions isolated behind `pacman-wrapper.sh`
 - **2-in-1 / Tablet support (e.g. One-Netbook T1):**
@@ -59,7 +60,7 @@ O `cutefish-settings` e todos os demais ~20 componentes oficiais são compilados
 | Repositório | Função |
 |---|---|
 | [`mmlo/cutefish-arch`](https://github.com/mmlo/cutefish-arch) | Build da ISO (`archiso`), catálogo remoto (`catalog/apps.json`), wrappers endurecidos, ferramentas 2-em-1 e scripts de automação |
-| [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter) | Aplicativo independente **Central de Aplicativos** em C++20/`CutefishToolkit` (Pacman, AUR, npm, Android/Waydroid, Windows/Wine, EN/PT-BR) |
+| [`mmlo/cutefish-appcenter`](https://github.com/mmlo/cutefish-appcenter) | Aplicativo independente **Central de Aplicativos** em C++20/`CutefishToolkit` (Pacman, AUR, npm, Android/Waydroid, Windows/Wine, macOS/Reef Homebrew Cask, EN/PT-BR) |
 | [`mmlo/cutefish-compositor`](https://github.com/mmlo/cutefish-compositor) | Fork de `cutefishos/cutefish-compositor` — 4 atalhos padrão (`Win+Shift+Enter`, `Ctrl+Shift+F`, `Win+Shift+/`, `Win+Enter`) com navegador padrão dinâmico |
 | [`mmlo/cutefish-installer`](https://github.com/mmlo/cutefish-installer) | Fork de `cutefishos/cutefish-installer` — suporte completo ao Arch Linux (`airootfs.sfs`, `/etc/locale.conf`, grupo `wheel`, `pacman-key`, `mkinitcpio -P`, GRUB UEFI/BIOS) |
 
@@ -71,7 +72,8 @@ O `cutefish-settings` e todos os demais ~20 componentes oficiais são compilados
 - **Central de Aplicativos independente (`cutefish-appcenter`, EN / PT-BR):**
   - **Catálogo remoto (*cache-first*):** carrega instantaneamente (~12 ms) e sincroniza em background a partir de [`catalog/apps.json`](https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json)
   - **Compatibilidade Android (Waydroid) & Windows (Wine 11 WoW64):** instalação sob demanda, duplo clique nativo em `.apk` (interface gráfica do App Center) e `.exe`/`.msi` (ativados apenas quando Waydroid/Wine estiver instalado)
-  - **Aba Atualizações & Aba Instalados unificada:** filtros dinâmicos (`Todos | Android | Windows | Pacotes`) permitindo desinstalar inclusive `.apk` e `.exe` instalados fora do catálogo
+  - **Aba macOS (Reef / Homebrew Cask):** busca direta no catálogo oficial do Homebrew Cask (`formulae.brew.sh/api/cask.json`), seleção automática de builds Intel `x86_64`/Universal, montagem/extração automática de `.dmg`/`.zip`/`.pkg` em `/Applications`, validação Mach-O e suporte em **Instalados** e **Atualizações**
+  - **Aba Atualizações & Aba Instalados unificada:** filtros dinâmicos (`Todos | Android | Windows | macOS | Pacotes`) permitindo desinstalar inclusive `.apk`, `.exe` e `.app` instalados manualmente fora do catálogo
   - **Busca AUR direta via `rpc/v5`:** suporte a IPv6/Happy Eyeballs e fallback automático via `git clone` + `makepkg` caso o IPv4 sofra rate limit (HTTP 429)
   - **Segurança:** privilégios isolados via `pacman-wrapper.sh`
 - **Suporte 2-em-1 / Tablets (ex.: One-Netbook T1):**

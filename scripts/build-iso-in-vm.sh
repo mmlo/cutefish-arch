@@ -404,7 +404,7 @@ fi
 # App Center helpers & sudoers (%wheel, TTY-less — written directly since /etc/sudoers.d is 0750 root:root)
 sudo install -d "$AIROOTFS/usr/local/lib/cutefish-extras"
 sudo install -d -m 750 "$AIROOTFS/etc/sudoers.d"
-for helper in run-install.sh pacman-wrapper.sh waydroid-helper.sh wine-helper.sh apk-open.sh exe-open.sh; do
+for helper in run-install.sh pacman-wrapper.sh waydroid-helper.sh wine-helper.sh reef-helper.sh apk-open.sh exe-open.sh; do
     if [ -f "/usr/local/lib/cutefish-extras/$helper" ]; then
         sudo install -m 755 "/usr/local/lib/cutefish-extras/$helper" "$AIROOTFS/usr/local/lib/cutefish-extras/"
     fi
@@ -754,6 +754,7 @@ explicit = {
     "/usr/local/lib/cutefish-extras/pacman-wrapper.sh": "0:0:0755",
     "/usr/local/lib/cutefish-extras/waydroid-helper.sh": "0:0:0755",
     "/usr/local/lib/cutefish-extras/wine-helper.sh": "0:0:0755",
+    "/usr/local/lib/cutefish-extras/reef-helper.sh": "0:0:0755",
     "/usr/local/lib/cutefish-extras/apk-open.sh": "0:0:0755",
     "/usr/local/lib/cutefish-extras/exe-open.sh": "0:0:0755",
 }
