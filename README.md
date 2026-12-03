@@ -2,6 +2,10 @@
 
 Versão do **Cutefish Desktop Environment** rodando sobre **Arch Linux**, mantendo fidelidade total ao visual, stack nativa e experiência oficial do Cutefish, somada a uma loja de aplicativos independente com suporte a Arch Linux, AUR, Android e Windows.
 
+> ### ⬇️ Download — Beta 1 (`2026.12.02`)
+> - **[Baixar ISO direta (2,3 GB — x86_64 UEFI/BIOS)](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/cutefish-arch-2026.12.02-x86_64.iso?download=true)**
+> - **[Ver Release `v0.1-beta1` & Notas de Lançamento](https://github.com/mmlo/cutefish-arch/releases/tag/v0.1-beta1)** · **[SHA256SUMS.txt](https://huggingface.co/datasets/mmlo/cutefish-arch-iso/resolve/main/beta1/SHA256SUMS.txt?download=true)**
+
 ## Arquitetura de Repositórios
 
 O `cutefish-settings` e todos os demais ~20 componentes oficiais são compilados **diretamente do upstream [`cutefishos/*`](https://github.com/cutefishos)**, sem patches. Apenas os módulos abaixo são mantidos para a edição Arch Linux:
