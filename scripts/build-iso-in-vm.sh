@@ -109,13 +109,14 @@ wireplumber
 alsa-ucm-conf
 rtkit
 
-# 2-in-1 / Tablet support (One-Netbook T1 & convertibles)
+# 2-in-1 / Tablet & Performance stack (One-Netbook T1 & convertibles)
 iio-sensor-proxy
 thermald
 fprintd
 python-evdev
 python-gobject
 i2c-tools
+zram-generator
 
 # System services & desktop integration
 accountsservice
@@ -244,6 +245,12 @@ for d in /usr/lib/qt6/plugins/*/; do
         sudo cp -a "$f" "$tgt/"
     done
 done
+
+# Strip unneeded debug symbols from Cutefish binaries & libraries for faster cold-start and smaller ISO
+echo "  Stripping unneeded symbols from Cutefish binaries and libraries..."
+sudo find "$AIROOTFS/usr/bin" "$AIROOTFS/usr/libexec" "$AIROOTFS/usr/lib" \
+    -type f \( -name 'cutefish-*' -o -name 'libcutefish*.so*' -o -name 'liblzfse.so*' -o -name 'libical*.so.3*' \) \
+    -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 # Share directories (cutefish, cutefish-*, wallpapers/backgrounds, icons)
 sudo install -d "$AIROOTFS/usr/share"
@@ -395,6 +402,21 @@ sudo tee "$AIROOTFS/etc/environment" >/dev/null <<'ENVEOF'
 MOZ_ENABLE_WAYLAND=1
 MOZ_USE_XINPUT2=1
 ENVEOF
+
+# zram compressed swap (zstd) + desktop/tablet memory tuning
+sudo install -d "$AIROOTFS/etc/systemd" "$AIROOTFS/etc/sysctl.d"
+sudo tee "$AIROOTFS/etc/systemd/zram-generator.conf" >/dev/null <<'ZRAM'
+[zram0]
+zram-size = min(ram / 2, 8192)
+compression-algorithm = zstd
+swap-priority = 100
+ZRAM
+sudo tee "$AIROOTFS/etc/sysctl.d/99-cutefish-zram.conf" >/dev/null <<'SYSCTL'
+vm.swappiness = 180
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+vm.page-cluster = 0
+SYSCTL
 
 # Default Dock pins for new users & live session (cutefishConfig("shell") -> ~/.config/cutefish/shell.conf)
 sudo install -d "$AIROOTFS/etc/skel/.config/cutefish"
