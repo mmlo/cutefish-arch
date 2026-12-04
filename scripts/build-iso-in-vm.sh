@@ -599,6 +599,14 @@ install -d -o "$LIVE_USER" -g "$LIVE_USER" \
 if [ ! -f "$LIVE_HOME/.config/cutefish/shell.conf" ] && [ -f /etc/skel/.config/cutefish/shell.conf ]; then
     install -o "$LIVE_USER" -g "$LIVE_USER" -m 644 /etc/skel/.config/cutefish/shell.conf "$LIVE_HOME/.config/cutefish/shell.conf"
 fi
+# Prevent automatic display blanking / ACPI S3 suspend in the Live ISO session
+if [ ! -f "$LIVE_HOME/.config/cutefish/services.conf" ]; then
+    cat > "$LIVE_HOME/.config/cutefish/services.conf" <<'SVC'
+[Power]
+ACPreventSleep=true
+ACScreenOff=-1
+SVC
+fi
 # Avoid zsh-newuser-install wizard on first terminal launch (grml-zsh-config provides /etc/skel/.zshrc)
 if [ ! -f "$LIVE_HOME/.zshrc" ]; then
     if [ -f /etc/skel/.zshrc ]; then

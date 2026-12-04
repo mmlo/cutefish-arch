@@ -41,6 +41,7 @@ exec qemu-system-x86_64 \
     -smp 4 \
     -machine q35 \
     -cpu host \
+    -global ICH9-LPC.disable_s3=1 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/ovmf/OVMF_CODE.fd \
     -drive if=pflash,format=raw,file="$VARS" \
     -cdrom "$ISO" \
@@ -49,5 +50,5 @@ exec qemu-system-x86_64 \
     -netdev user,id=n0,hostfwd=tcp::2223-:22 \
     -device virtio-net-pci,netdev=n0 \
     -usb -device usb-tablet \
-    -vga qxl -display gtk \
+    -vga virtio -display gtk \
     -serial stdio
